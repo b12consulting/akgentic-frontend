@@ -1,6 +1,6 @@
 import { Component, NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { TeamGraphComponent } from './team-graph.component';
 import { TeamTabsComponent } from './team-tabs.component';
@@ -13,6 +13,13 @@ import {
 } from '../../../services/category.service';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import { SelectionService } from '../../../services/process/ui-state/selection.service';
+import {
+  EMPTY_RUN_GRAPH,
+  RunGraph,
+  runGraphFold,
+  RunGraphService,
+} from '../../../services/process/selectors/run-graph.selector';
+import * as B from '../../../../../testing/run-log-builders';
 import { provideTranslateTesting } from '../../../../../testing/i18n-testing';
 
 /**
@@ -46,6 +53,8 @@ describe('the hierarchy canvas', () => {
   let nodes$: BehaviorSubject<any[]>;
   let edges$: BehaviorSubject<any[]>;
   let categories$: BehaviorSubject<any[]>;
+  let runGraph$: BehaviorSubject<RunGraph>;
+  let handleSelection: jasmine.Spy;
 
   function node(name: string): any {
     return { id: name, name, actorName: name, category: 0, value: 1 };
@@ -104,6 +113,8 @@ describe('the hierarchy canvas', () => {
     nodes$ = new BehaviorSubject<any[]>([]);
     edges$ = new BehaviorSubject<any[]>([]);
     categories$ = new BehaviorSubject<any[]>([]);
+    runGraph$ = new BehaviorSubject<RunGraph>(EMPTY_RUN_GRAPH);
+    handleSelection = jasmine.createSpy('handleSelection');
 
     await TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -120,7 +131,8 @@ describe('the hierarchy canvas', () => {
           provide: CategoryService,
           useValue: { setSelectedCategory: () => {}, COLORS: ['#101010', '#202020'] },
         },
-        { provide: SelectionService, useValue: { handleSelection: () => {} } },
+        { provide: SelectionService, useValue: { handleSelection } },
+        { provide: RunGraphService, useValue: { graph$: runGraph$ } },
       ],
     }).compileComponents();
 
@@ -149,6 +161,48 @@ describe('the hierarchy canvas', () => {
     expect(human).not.toBe('');
     expect(fill('@Human')).toBe(human);
     expect(fill('@Manager')).not.toBe(human);
+  });
+
+  it('rings a seat with a question waiting in the attention tone, and marks no label', async () => {
+    const zone = TestBed.inject(NgZone);
+    await quiesce();
+    const seat = {
+      ...node(B.HUMAN_SUPPORT.agent_id),
+      actorName: '@HumanSupport',
+      isUserProxy: true,
+      isEntryPoint: false,
+    };
+    zone.runOutsideAngular(() => {
+      nodes$.next([{ ...node(B.MANAGER.agent_id), actorName: '@Manager' }, seat]);
+      // @Manager asks the seat Q1, unanswered.
+      runGraph$.next(
+        runGraphFold(
+          [
+            B.received('U1', B.MANAGER, 1),
+            B.sent('Q1', B.MANAGER, B.HUMAN_SUPPORT, 'U1', 2),
+            B.received('Q1', B.HUMAN_SUPPORT, 3),
+          ],
+          B.ENTRY,
+        ),
+      );
+    });
+    await quiesce();
+
+    const option = chart().getOption();
+    const style = (name: string): any =>
+      option.series[0].data.find((d: any) => d.name === name).itemStyle;
+    const attention = readToken('--akg-attention-border');
+    expect(attention).not.toBe('');
+    expect(style(seat.name).borderColor).toBe(attention);
+    expect(style(seat.name).borderWidth).toBe(3);
+    // The agent that asked carries no mark.
+    expect(style(B.MANAGER.agent_id).borderColor).not.toBe(attention);
+    const label = (graph().graphOptions as any).series[0].label.formatter;
+    for (const d of option.series[0].data) expect(label({ data: d })).not.toContain('🙋');
+
+    // A node click hands the node itself to the selection.
+    chart().trigger('click', { dataType: 'node', data: seat });
+    expect(handleSelection).toHaveBeenCalledOnceWith(seat);
   });
 
   it('never hands ngx-echarts a SECOND option object', async () => {
@@ -274,9 +328,8 @@ describe('the hierarchy canvas', () => {
     });
 
     /**
-     * FILTERED FOR THE CANVAS ONLY. `nodes` is also what the human-request
-     * panel reads and what the empty-state overlay counts — a team of one
-     * agent and six tools is not an empty team.
+     * FILTERED FOR THE CANVAS ONLY. `nodes` is also what the empty-state
+     * overlay counts — a team of one agent and six tools is not an empty team.
      */
     it('keeps every actor on the component, tools included', async () => {
       nodes$.next([node('@Manager'), node('#VectorStore')]);
@@ -324,6 +377,7 @@ describe('the hierarchy canvas — how it is painted', () => {
           useValue: { setSelectedCategory: () => {}, COLORS: ['#101010', '#202020'] },
         },
         { provide: SelectionService, useValue: { handleSelection: () => {} } },
+        { provide: RunGraphService, useValue: { graph$: of(EMPTY_RUN_GRAPH) } },
       ],
     }).compileComponents();
 

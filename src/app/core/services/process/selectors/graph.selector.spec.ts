@@ -23,7 +23,6 @@ import {
 } from '../../category.service';
 import {
   EMPTY_GRAPH,
-  GraphBuilder,
   GraphDataService,
   GraphState,
   graphFold,
@@ -193,25 +192,6 @@ function makeUnknown(): AkgenticMessage {
   } as unknown as AkgenticMessage;
 }
 
-function makeNode(overrides: Partial<NodeInterface> = {}): NodeInterface {
-  return {
-    name: 'manager-1',
-    role: 'Manager',
-    actorName: '@Manager',
-    parentId: 'parent-1',
-    squadId: 'squad-1',
-    symbol: 'roundRect',
-    category: 0,
-    isUserProxy: false,
-    isEntryPoint: false,
-    ...overrides,
-  };
-}
-
-// ---------------------------------------------------------------------------
-// GraphBuilder (unchanged module-scope helper — regression coverage)
-// ---------------------------------------------------------------------------
-
 describe('ENTRY_POINT_NAME constant', () => {
   it('should be defined as @Human', () => {
     expect(ENTRY_POINT_NAME).toBe('@Human');
@@ -220,72 +200,6 @@ describe('ENTRY_POINT_NAME constant', () => {
   it('should differ from HUMAN_ROLE (no @ prefix)', () => {
     expect(HUMAN_ROLE).toBe('Human');
     expect(ENTRY_POINT_NAME).not.toBe(HUMAN_ROLE);
-  });
-});
-
-describe('GraphBuilder.setHumanRequestPure', () => {
-  it('adds notification for non-entry-point human recipient (returns new array + new node)', () => {
-    const msg = makeSentMessage({
-      recipient: makeAddress({ name: '@QATester', role: 'Human', agent_id: 'qa-1' }),
-      message: makeBaseMessage({ display_type: 'other' }),
-    });
-    const builder = new GraphBuilder(msg);
-    const nodes = [makeNode({ name: 'manager-1', actorName: '@Manager' })];
-    const next = builder.setHumanRequestPure(nodes, '@Human');
-    expect(next).not.toBe(nodes); // AC7: new array when changed
-    expect(next[0]).not.toBe(nodes[0]); // new node object
-    expect(next[0].humanRequests).toBeDefined();
-    expect(next[0].humanRequests![0]).toBe(msg);
-    // Original nodes MUST remain unmutated (no in-place side effects).
-    expect(nodes[0].humanRequests).toBeUndefined();
-  });
-
-  it('skips when recipient is @Human entry point (same reference)', () => {
-    const msg = makeSentMessage({
-      recipient: makeAddress({ name: '@Human', role: 'Human', agent_id: 'human-1' }),
-      message: makeBaseMessage({ display_type: 'other' }),
-    });
-    const builder = new GraphBuilder(msg);
-    const nodes = [makeNode({ name: 'manager-1', actorName: '@Manager' })];
-    const next = builder.setHumanRequestPure(nodes, '@Human');
-    expect(next).toBe(nodes); // AC7: same reference when no-op
-  });
-
-  it('skips when recipient role is not Human (same reference)', () => {
-    const msg = makeSentMessage({
-      recipient: makeAddress({ name: '@Worker', role: 'Worker', agent_id: 'worker-1' }),
-      message: makeBaseMessage({ display_type: 'other' }),
-    });
-    const builder = new GraphBuilder(msg);
-    const nodes = [makeNode({ name: 'manager-1', actorName: '@Manager' })];
-    const next = builder.setHumanRequestPure(nodes, '@Human');
-    expect(next).toBe(nodes);
-  });
-});
-
-describe('GraphBuilder.unSetHumanRequestPure', () => {
-  it('clears notification by parent_id for non-entry-point human (returns new array + new node)', () => {
-    const originalMsg = makeSentMessage({
-      id: 'sent-1',
-      message: makeBaseMessage({ id: 'inner-1', display_type: 'other' }),
-      recipient: makeAddress({ name: '@QATester', role: 'Human', agent_id: 'qa-1' }),
-    });
-    const replyMsg = makeSentMessage({
-      id: 'reply-1',
-      sender: makeAddress({ name: '@QATester', role: 'Human', agent_id: 'qa-1' }),
-      recipient: makeAddress({ name: '@Manager', role: 'Manager', agent_id: 'manager-1' }),
-      message: makeBaseMessage({ parent_id: 'inner-1' }),
-    });
-    const nodes = [
-      makeNode({ name: 'manager-1', actorName: '@Manager', humanRequests: [originalMsg] }),
-    ];
-    const builder = new GraphBuilder(replyMsg);
-    const next = builder.unSetHumanRequestPure(nodes);
-    expect(next).not.toBe(nodes);
-    expect(next[0]).not.toBe(nodes[0]);
-    expect(next[0].humanRequests!.length).toBe(0);
-    // Original untouched.
-    expect(nodes[0].humanRequests!.length).toBe(1);
   });
 });
 

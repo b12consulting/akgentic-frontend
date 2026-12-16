@@ -36,16 +36,14 @@
       }
 
       <!--
-        A member card opens that agent in the Member tab. `selected` is
-        re-emitted for the host to route; the human card above is not a
-        control, and neither is a seat's card, because the Member tab lists
-        agents only. A seat's Reply opens the answer dialog below.
+        Every member card reports its id; `selected` is re-emitted for the
+        host to route: an agent opens in the Member tab, a seat opens its
+        questions. The human card above is not a control.
       -->
       @for (member of view.members; track member.id) {
         <app-member-card
           [member]="member"
           (selected)="memberSelected.emit($event)"
-          (reply)="onReply($event)"
         />
       }
 
@@ -59,14 +57,3 @@
     </div>
   }
 }
-
-<!-- One dialog for every seat: Reply fills it from `seatQuestion`. Outside the
-     view block, so a roster re-emission never tears it down mid-answer. -->
-<app-seat-answer-dialog
-  [visible]="answer() !== null"
-  [seat]="answer()?.seat ?? null"
-  [question]="answer()?.question ?? null"
-  [messageId]="answer()?.messageId ?? null"
-  (visibleChange)="onAnswerVisibleChange($event)"
-  (send)="onSeatAnswer($event)"
-/>

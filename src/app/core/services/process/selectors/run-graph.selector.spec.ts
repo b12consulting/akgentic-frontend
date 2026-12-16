@@ -31,7 +31,7 @@ import {
   runKey,
   runsOf,
   runStatus,
-  seatQuestion,
+  seatThread,
   silent,
   TOOL_ARGUMENTS_PREVIEW_LENGTH,
   traceRootOf,
@@ -1233,46 +1233,53 @@ describe('waitingSeatRuns', () => {
   });
 });
 
-describe('seatQuestion', () => {
+describe('seatThread', () => {
   const SEAT = B.HUMAN_SUPPORT;
+  /** @Manager asks the seat Q1, then Q2; the seat answers Q1 with R1. */
   const asked: AkgenticMessage[] = [
     B.received('U1', B.MANAGER, 1),
     B.sent('Q1', B.MANAGER, SEAT, 'U1', 2),
     B.received('Q1', SEAT, 3),
     B.processed('Q1', SEAT, 4),
+    B.sent('Q2', B.MANAGER, SEAT, 'U1', 5),
+    B.received('Q2', SEAT, 6),
+    B.processed('Q2', SEAT, 7),
+    B.sent('R1', SEAT, B.MANAGER, 'Q1', 8),
   ];
-  const key = runKey('Q1', SEAT.agent_id);
 
-  it("reads a waiting run's seat, answer key and question", () => {
-    const g = runGraphFold(asked, B.ENTRY);
-    const q = seatQuestion(g, key);
-    expect(q).not.toBeNull();
-    expect(q!.key).toBe(key);
-    expect(q!.seat).toEqual(SEAT);
+  it('lists every question to the seat oldest first, an answered one with its answer', () => {
+    const entries = seatThread(runGraphFold(asked, B.ENTRY), SEAT.agent_id);
+    expect(entries.map((e) => e.messageId)).toEqual(['Q1', 'Q2']);
+    expect(entries.map((e) => e.status)).toEqual(['answered', 'waiting']);
+    expect(entries[0].key).toBe(runKey('Q1', SEAT.agent_id));
     // The question's INNER id, never its envelope id.
-    expect(q!.messageId).toBe('Q1');
-    expect(q!.messageId).not.toBe(B.envId('Q1', SEAT));
-    expect(q!.question?.id).toBe('Q1');
-    expect(q!.question?.content).toBe('content of Q1');
+    expect(entries[0].messageId).not.toBe(B.envId('Q1', SEAT));
+    expect(entries[0].question?.content).toBe('content of Q1');
+    expect(entries[0].answer?.id).toBe('R1');
+    expect(entries[1].answer).toBeNull();
   });
 
-  it('is null for an answered run', () => {
-    const g = runGraphFold([...asked, B.sent('R1', SEAT, B.MANAGER, 'Q1', 5)], B.ENTRY);
-    expect(seatQuestion(g, key)).toBeNull();
-  });
-
-  it('is null for an unknown key', () => {
-    const g = runGraphFold(asked, B.ENTRY);
-    expect(seatQuestion(g, runKey('nope', SEAT.agent_id))).toBeNull();
+  it("excludes another seat's questions", () => {
+    const g = runGraphFold(
+      [...asked, B.sent('Q3', B.MANAGER, B.OPERATOR, 'U1', 9), B.received('Q3', B.OPERATOR, 10)],
+      B.ENTRY,
+    );
+    expect(seatThread(g, SEAT.agent_id).map((e) => e.messageId)).toEqual(['Q1', 'Q2']);
+    expect(seatThread(g, B.OPERATOR.agent_id).map((e) => e.messageId)).toEqual(['Q3']);
   });
 
   it('keeps the answer key when the question is not in the loaded log', () => {
     // A replay that starts after the question was asked: the seat's run is
     // there, the `sent` that carried the question is not.
-    const g = runGraphFold([B.received('Q9', SEAT, 1)], B.ENTRY);
-    const q = seatQuestion(g, runKey('Q9', SEAT.agent_id));
-    expect(q).not.toBeNull();
-    expect(q!.question).toBeNull();
-    expect(q!.messageId).toBe('Q9');
+    const [entry] = seatThread(runGraphFold([B.received('Q9', SEAT, 1)], B.ENTRY), SEAT.agent_id);
+    expect(entry.question).toBeNull();
+    expect(entry.messageId).toBe('Q9');
+    expect(entry.status).toBe('waiting');
+  });
+
+  it('is empty for a seat with no runs and for an unknown seat', () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    expect(seatThread(g, B.OPERATOR.agent_id)).toEqual([]);
+    expect(seatThread(g, 'nobody')).toEqual([]);
   });
 });

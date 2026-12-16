@@ -10,6 +10,7 @@ import { CategoryService } from '../../../services/category.service';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import { MessageLogService } from '../../../services/process/event/message-log.service';
 import { SelectionService } from '../../../services/process/ui-state/selection.service';
+import { RunGraphService } from '../../../services/process/selectors/run-graph.selector';
 import { provideTranslateTesting } from '../../../../../testing/i18n-testing';
 import { of } from 'rxjs';
 import { ENTRY_NAME } from '../../../services/process/selectors/entry-name';
@@ -132,6 +133,7 @@ describe('TeamTabs → Graph — the empty-state overlay, at production topology
         MessageLogService,
         CategoryService,
         GraphDataService,
+        RunGraphService,
         { provide: ApiService, useValue: {} },
         { provide: AkgentService, useValue: {} },
         { provide: SelectionService, useValue: { handleSelection: () => {} } },

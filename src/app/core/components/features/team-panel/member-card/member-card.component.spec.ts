@@ -215,9 +215,9 @@ describe('MemberCardComponent', () => {
 /**
  * A HUMAN SEAT, and the questions waiting on it.
  *
- * The seat's card is not a control (the Member tab lists agents only); while
- * questions wait, a count and a Reply button sit BESIDE the card, never inside
- * it — a button in a button is invalid, and one click would fire both.
+ * The seat's card is a button like any other: it reports its id and the host
+ * opens the seat's questions. While questions wait, a count sits BESIDE the
+ * card.
  */
 describe('MemberCardComponent — seat and waiting questions', () => {
   let fixture: ComponentFixture<MemberCardComponent>;
@@ -233,7 +233,6 @@ describe('MemberCardComponent — seat and waiting questions', () => {
       inspector: {
         questionsWaitingOne: '<<one:{{count}}>>',
         questionsWaitingMany: '<<many:{{count}}>>',
-        reply: '<<reply>>',
         replyAs: '<<replyAs:{{seat}}>>',
       },
     });
@@ -256,22 +255,18 @@ describe('MemberCardComponent — seat and waiting questions', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('draws no waiting line and no Reply at 0', () => {
+  it('draws no waiting line at 0', () => {
     const host = render(seat({ waiting: 0 }));
 
     expect(host.querySelector('.member-waiting')).toBeNull();
-    expect(host.querySelector('.member-reply')).toBeNull();
   });
 
-  it('draws the singular count and a Reply at 1', () => {
+  it('draws the singular count at 1', () => {
     const host = render(seat({ waiting: 1 }));
 
     expect(host.querySelector('.member-waiting__count')?.textContent?.trim()).toBe(
       '<<one:1>>',
     );
-    const reply = host.querySelector('.member-reply');
-    expect(reply?.textContent?.trim()).toBe('<<reply>>');
-    expect(reply?.getAttribute('aria-label')).toBe('<<replyAs:@Support>>');
   });
 
   it('draws the plural count at 2', () => {
@@ -280,44 +275,21 @@ describe('MemberCardComponent — seat and waiting questions', () => {
     expect(host.querySelector('.member-waiting__count')?.textContent?.trim()).toBe(
       '<<many:2>>',
     );
-    expect(host.querySelector('.member-reply')).not.toBeNull();
   });
 
-  it('Reply emits reply with the id, and not selected', () => {
+  it('a seat card is a button that emits selected with its id, labelled reply-as', () => {
     const host = render(seat({ id: 'seat-7', waiting: 1 }));
-    const replied: string[] = [];
-    const selected: string[] = [];
-    fixture.componentInstance.reply.subscribe((id) => replied.push(id));
-    fixture.componentInstance.selected.subscribe((id) => selected.push(id));
-
-    host.querySelector<HTMLButtonElement>('.member-reply')!.click();
-
-    expect(replied).toEqual(['seat-7']);
-    expect(selected).toEqual([]);
-  });
-
-  it('never nests a button inside a button', () => {
-    // An agent with waiting questions is not a thing today, but the card must
-    // not depend on that: the Reply sits outside the card button for both.
-    for (const m of [seat({ waiting: 2 }), member({ waiting: 2 })]) {
-      const host = render(m);
-      expect(host.querySelector('button button')).toBeNull();
-      expect(host.querySelector('.member-card .member-reply')).toBeNull();
-    }
-  });
-
-  it('a seat card is not a control, and a click on it emits no selected', () => {
-    const host = render(seat({ waiting: 1 }));
     const selected: string[] = [];
     fixture.componentInstance.selected.subscribe((id) => selected.push(id));
 
     const card = host.querySelector<HTMLElement>('.member-card')!;
-    expect(card.tagName).toBe('DIV');
+    expect(card.tagName).toBe('BUTTON');
     expect(card.classList).toContain('seat');
+    expect(card.getAttribute('aria-label')).toBe('<<replyAs:@Support>>');
     card.click();
 
-    expect(selected).toEqual([]);
-    // The only button left is the Reply.
+    expect(selected).toEqual(['seat-7']);
+    // The card is the row's only control; the waiting line holds none.
     expect(host.querySelectorAll('button').length).toBe(1);
   });
 

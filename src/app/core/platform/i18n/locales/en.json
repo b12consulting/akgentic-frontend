@@ -170,8 +170,10 @@
         "asked": "{{agent}} asked at {{time}}",
         "placeholder": "Type your answer…",
         "send": "Send answer",
-        "cancel": "Cancel",
-        "unknownQuestion": "The question is not in the loaded log."
+        "unknownQuestion": "The question is not in the loaded log.",
+        "hideAnswered": "Hide answered",
+        "answered": "Answered at {{time}}",
+        "empty": "No questions yet."
       }
     }
   },
@@ -352,7 +354,6 @@
     "waiting": "{{count}} waiting",
     "questionsWaitingOne": "{{count}} question waiting",
     "questionsWaitingMany": "{{count}} questions waiting",
-    "reply": "Reply",
     "replyAs": "Reply as {{seat}}",
     "memberActive": "Active",
     "memberIdle": "Idle",

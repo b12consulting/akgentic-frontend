@@ -176,15 +176,6 @@
     <app-user-input [processId]="processId"></app-user-input>
   </div>
 
-  <app-seat-answer-dialog
-    [visible]="answerVisible"
-    [seat]="answerSeat"
-    [question]="answerQuestion"
-    [messageId]="answerMessageId"
-    (visibleChange)="onAnswerVisibleChange($event)"
-    (send)="onSeatAnswer($event)"
-  ></app-seat-answer-dialog>
-
   <!-- A timeline bubble. The tree's @Human rows highlight and flash this HOST
        element; the bubble component itself is never edited. An answer's
        rating row is the panel's own (`ownsRating`), so the bubble's is off. -->

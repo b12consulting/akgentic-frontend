@@ -1,35 +1,33 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, input, output } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MarkdownModule } from 'ngx-markdown';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { TextareaModule } from 'primeng/textarea';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 
-import { ActorAddress } from '../../../../protocol/message.types';
-import { RunMessage } from '../../../../services/process/selectors/run-graph.selector';
-
-export interface SeatAnswer {
-  content: string;
-  /** The question's INNER id: the key the backend resolves human input by. */
-  messageId: string;
-}
+import { ContextService } from '../../../../platform/context/context.service';
+import { ApiService } from '../../../../platform/http/api.service';
+import {
+  EMPTY_RUN_GRAPH,
+  RunGraphService,
+  SeatEntry,
+  seatThread,
+} from '../../../../services/process/selectors/run-graph.selector';
+import { SelectionService } from '../../../../services/process/ui-state/selection.service';
 
 /**
- * "Answer as @X" (Epic 55, ADR-037 §D4): answering a waiting human seat from
- * the node the question sits on.
+ * "Answer as @X": every question sent to the seat `SelectionService.seat$`
+ * holds, oldest first, each with its answer once given and a text area while
+ * it waits. ONE dialog, mounted once by `ProcessComponent`; the Team tab, the
+ * Hierarchy graph and the run tree's Answer all open it through the service.
  *
- * One question, one text area. It emits the trimmed answer keyed by
- * `messageId`, the question's inner id, which the host takes from the seat
- * run (ADR-037 §D4); it never keys by a run key or an envelope id. The key is
- * separate from `question` because a replay that starts mid-conversation may
- * not hold the question: the dialog then says so, and still sends.
- * Nothing is shown optimistically: the seat's node turns `answered` when its
- * reply arrives on the log.
- *
- * Every way out — Cancel, the close button, the scrim, Escape — emits
- * `visibleChange(false)` and clears the draft; only Send answer emits `send`.
+ * Send posts the entry's `messageId`, the question's INNER id (ADR-037 §D4).
+ * A failed answer keeps its text; nothing is shown optimistically — an entry
+ * turns answered when the seat's reply lands on the log.
  */
 @Component({
   selector: 'app-seat-answer-dialog',
@@ -40,6 +38,7 @@ export interface SeatAnswer {
     DialogModule,
     TextareaModule,
     ButtonModule,
+    ToggleSwitchModule,
     MarkdownModule,
     TranslatePipe,
   ],
@@ -47,44 +46,52 @@ export interface SeatAnswer {
   styleUrl: './seat-answer-dialog.component.scss',
 })
 export class SeatAnswerDialogComponent {
-  visible = input<boolean>(false);
-  seat = input<ActorAddress | null>(null);
-  /** The question, when the loaded log holds it. Display only. */
-  question = input<RunMessage | null>(null);
-  /** The question's inner id: the answer key. Without it nothing sends. */
-  messageId = input<string | null>(null);
+  private readonly selection = inject(SelectionService);
+  private readonly api = inject(ApiService);
+  private readonly context = inject(ContextService);
+  private readonly graph = toSignal(inject(RunGraphService).graph$, {
+    initialValue: EMPTY_RUN_GRAPH,
+  });
 
-  visibleChange = output<boolean>();
-  send = output<SeatAnswer>();
+  readonly seat = toSignal(this.selection.seat$, { initialValue: null });
+  readonly hideAnswered = signal(false);
+  readonly entries = computed(() => {
+    const seat = this.seat();
+    const all = seat === null ? [] : seatThread(this.graph(), seat.agent_id);
+    return this.hideAnswered() ? all.filter((e) => e.status === 'waiting') : all;
+  });
 
-  draft = '';
+  /** Drafts keyed by `messageId`. */
+  drafts: Record<string, string> = {};
+  /** Ids in flight or posted: Send stays disabled until the answer lands. */
+  readonly posted = new Set<string>();
 
-  constructor() {
-    // The host can close the dialog too (its seat was answered elsewhere); a
-    // draft never carries over to the next question.
-    effect(() => {
-      if (!this.visible()) this.draft = '';
-    });
+  canSend(entry: SeatEntry): boolean {
+    return !!this.drafts[entry.messageId]?.trim() && !this.posted.has(entry.messageId);
   }
 
-  get canSend(): boolean {
-    return this.draft.trim().length > 0 && this.messageId() !== null;
+  async send(entry: SeatEntry): Promise<void> {
+    if (!this.canSend(entry)) return;
+    const id = entry.messageId;
+    this.posted.add(id);
+    try {
+      await this.api.processHumanInput(
+        this.context.currentProcessId$.value,
+        this.drafts[id].trim(),
+        id,
+      );
+      this.drafts[id] = '';
+    } catch (error) {
+      this.posted.delete(id);
+      console.error('Failed to answer the seat:', error);
+    }
   }
 
-  onSend(): void {
-    const messageId = this.messageId();
-    const content = this.draft.trim();
-    if (messageId === null || !content) return;
-    this.send.emit({ content, messageId });
-    this.close();
-  }
-
-  onVisibleChange(value: boolean): void {
-    if (!value) this.close();
-  }
-
-  close(): void {
-    this.draft = '';
-    this.visibleChange.emit(false);
+  onVisibleChange(visible: boolean): void {
+    if (visible) return;
+    this.drafts = {};
+    this.posted.clear();
+    this.hideAnswered.set(false);
+    this.selection.closeSeat();
   }
 }

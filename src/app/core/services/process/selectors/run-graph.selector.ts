@@ -555,30 +555,34 @@ export function waitingSeatRuns(graph: RunGraph): Run[] {
   );
 }
 
-/** What answering a waiting seat run needs: the seat, the answer key and,
- *  when the loaded log holds it, the question. */
-export interface SeatQuestion {
+/** One question sent to a seat, and its answer once given. */
+export interface SeatEntry {
   key: RunKey;
-  seat: ActorAddress;
   /** The question's INNER id — a seat run's `message_id` (ADR-037 §D4) — the
    *  key the answer is posted under. Never an envelope id, never a run key. */
   messageId: string;
   /** `null` when a replay started after the question was asked. */
   question: RunMessage | null;
+  status: 'waiting' | 'answered';
+  /** The seat's reply: the message of the run's `sent` step; `null` while waiting. */
+  answer: RunMessage | null;
 }
 
-/** The question a waiting seat run holds, for the answer dialog. `null` for an
- *  unknown key and for a run that is not `waiting`. Every surface that answers
- *  a seat (the run tree's Answer, the Team tab's Reply) reads it here. */
-export function seatQuestion(graph: RunGraph, key: RunKey): SeatQuestion | null {
-  const run = graph.runs.get(key);
-  if (run === undefined || runStatus(graph, key) !== 'waiting') return null;
-  return {
-    key,
-    seat: run.agent,
-    messageId: run.message_id,
-    question: graph.messages.get(run.message_id) ?? null,
-  };
+/** Every question sent to one seat, oldest first, for the seat's dialog. The
+ *  status is `runStatus`'s, the one waiting rule the badge reads too. */
+export function seatThread(graph: RunGraph, seatId: string): SeatEntry[] {
+  return [...graph.runs.values()]
+    .filter((r) => r.seat && r.agent.agent_id === seatId)
+    .map((r): SeatEntry => {
+      const sent = r.steps.find((s) => s.kind === 'sent');
+      return {
+        key: r.key,
+        messageId: r.message_id,
+        question: graph.messages.get(r.message_id) ?? null,
+        status: runStatus(graph, r.key) === 'answered' ? 'answered' : 'waiting',
+        answer: sent ? (graph.messages.get(sent.message_id) ?? null) : null,
+      };
+    });
 }
 
 /**

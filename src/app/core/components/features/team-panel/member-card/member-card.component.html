@@ -1,16 +1,12 @@
 <!--
-  Monogram, name over role, status dot. An agent's card is ONE control with one
-  destination; a seat's card is not a control, and its Reply is the row's
-  only action.
+  Monogram, name over role, status dot. The card is ONE control with one
+  destination, for every kind.
 
-  AN AGENT'S CARD OPENS IT IN THE INSPECTOR'S MEMBER TAB. The whole card is
-  the button, so the target is the row you scan rather than a 14px glyph beside
-  it, and a keyboard user reaches it with one Tab and opens it with Enter or
-  Space, as with any native button.
-
-  A HUMAN SEAT IS NOT A CONTROL. The Member tab lists agents only, so a seat's
-  card draws the same face in a plain element and emits nothing — as the human
-  card does. What a seat offers is its Reply, below.
+  THE WHOLE CARD IS THE BUTTON, so the target is the row you scan rather than a
+  14px glyph beside it, and a keyboard user reaches it with one Tab and opens it
+  with Enter or Space, as with any native button. An agent's card opens it in
+  the inspector's Member tab; a seat's card opens its questions. The host
+  decides which.
 
   `[style.--akg-depth]` publishes THE DEPTH, not the offset, on the ROW, so the
   indent covers the card and the waiting line under it alike. The row says how
@@ -26,84 +22,65 @@
   see the stylesheet. On the CARD rather than on the status dot: the card is
   what you scan, and a 6px dot changing opacity is not something the eye
   catches in a list of ten.
+
+  `.waiting`: the attention tone every waiting-seat surface wears (the trace's
+  dot, the Run tab's pill), so the card reads as a call to act.
 -->
 <div class="member-row" [style.--akg-depth]="member.depth">
-  @if (member.kind === 'seat') {
-    <!-- `.waiting`: the attention tone every waiting-seat surface wears (the
-         trace's dot, the Run tab's pill), so the card reads as a call to act. -->
-    <div
-      class="member-card seat"
-      [class.working]="member.active"
-      [class.waiting]="member.waiting > 0"
+  <button
+    type="button"
+    class="member-card"
+    [class.supervisor]="member.kind === 'supervisor'"
+    [class.worker]="member.kind === 'worker'"
+    [class.seat]="member.kind === 'seat'"
+    [class.waiting]="member.kind === 'seat' && member.waiting > 0"
+    [class.working]="member.active"
+    [attr.aria-label]="
+      member.kind === 'seat'
+        ? ('inspector.replyAs' | translate : { seat: member.label })
+        : ('inspector.openMemberDetails' | translate : { agent: member.label })
+    "
+    (click)="onSelect()"
+  >
+    <!-- Decorative: the name beside it is what a screen reader should read, and
+         an initial announced on its own is a letter with no meaning. -->
+    <!--
+      Filled with the MEMBER'S OWN colour when the roster gave it one — the same
+      colour their node wears on the hierarchy graph and their speaker mark
+      wears in the transcript. Bound inline because it is data, one stop out of
+      a ten-stop ramp, which a stylesheet cannot enumerate; `.tinted` is what
+      fixes the ink that has to sit on top of it. A member with no colour keeps
+      the flat worker fill, so the tile is never blank.
+    -->
+    <span
+      class="member-avatar"
+      [class.tinted]="member.colour !== null"
+      [style.background-color]="member.colour"
+      aria-hidden="true"
+      >{{ member.initial }}</span
     >
-      <ng-container *ngTemplateOutlet="face"></ng-container>
-    </div>
-  } @else {
-    <button
-      type="button"
-      class="member-card"
-      [class.supervisor]="member.kind === 'supervisor'"
-      [class.worker]="member.kind === 'worker'"
-      [class.working]="member.active"
-      [attr.aria-label]="'inspector.openMemberDetails' | translate : { agent: member.label }"
-      (click)="onSelect()"
-    >
-      <ng-container *ngTemplateOutlet="face"></ng-container>
-    </button>
-  }
 
-  <!--
-    The seat's questions, and the way to answer them. A SIBLING of the card,
-    never inside it: a button inside a button is invalid HTML, and its click
-    would bubble into the card's and open the Member tab as well.
-  -->
+    <span class="member-body">
+      <span class="member-name">{{ member.label }}</span>
+      <span class="member-role">{{ member.roleKey | translate }}</span>
+    </span>
+
+    <span
+      class="member-dot"
+      [class.idle]="!member.active"
+      [attr.title]="
+        (member.active ? 'inspector.memberActive' : 'inspector.memberIdle')
+          | translate
+      "
+    ></span>
+  </button>
+
+  <!-- The seat's questions waiting. A sibling of the card, never inside it. -->
   @if (member.waiting > 0) {
     <div class="member-waiting">
       <span class="member-waiting__count">{{
         waitingKey | translate : { count: member.waiting }
       }}</span>
-      <button
-        type="button"
-        class="member-reply"
-        [attr.aria-label]="'inspector.replyAs' | translate : { seat: member.label }"
-        (click)="onReply()"
-      >
-        {{ 'inspector.reply' | translate }}
-      </button>
     </div>
   }
 </div>
-
-<ng-template #face>
-  <!-- Decorative: the name beside it is what a screen reader should read, and
-       an initial announced on its own is a letter with no meaning. -->
-  <!--
-    Filled with the MEMBER'S OWN colour when the roster gave it one — the same
-    colour their node wears on the hierarchy graph and their speaker mark
-    wears in the transcript. Bound inline because it is data, one stop out of
-    a ten-stop ramp, which a stylesheet cannot enumerate; `.tinted` is what
-    fixes the ink that has to sit on top of it. A member with no colour keeps
-    the flat worker fill, so the tile is never blank.
-  -->
-  <span
-    class="member-avatar"
-    [class.tinted]="member.colour !== null"
-    [style.background-color]="member.colour"
-    aria-hidden="true"
-    >{{ member.initial }}</span
-  >
-
-  <span class="member-body">
-    <span class="member-name">{{ member.label }}</span>
-    <span class="member-role">{{ member.roleKey | translate }}</span>
-  </span>
-
-  <span
-    class="member-dot"
-    [class.idle]="!member.active"
-    [attr.title]="
-      (member.active ? 'inspector.memberActive' : 'inspector.memberIdle')
-        | translate
-    "
-  ></span>
-</ng-template>

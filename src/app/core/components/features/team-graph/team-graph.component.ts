@@ -5,10 +5,6 @@ import {
   inject,
   NgZone,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { TextareaModule } from 'primeng/textarea';
 
 import { Subscription, combineLatest } from 'rxjs';
 
@@ -35,10 +31,11 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
 import { makeAgentNameUserFriendly } from '../../../shared/util/util';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import {
-  Selectable,
-  SelectionService,
-} from '../../../services/process/ui-state/selection.service';
-import { PendingRequestComponent } from './pending-request/pending-request.component';
+  RunGraphService,
+  waitingSeatRuns,
+} from '../../../services/process/selectors/run-graph.selector';
+import { waitingBySeat } from '../../../services/console/inspector/team-panel/team-members.selector';
+import { SelectionService } from '../../../services/process/ui-state/selection.service';
 import { EmptyStateComponent } from '../../primitives/empty-state/empty-state.component';
 
 echarts.use([
@@ -91,16 +88,21 @@ function humanInk(): string {
   return humanInkCache;
 }
 
+/**
+ * The ring a SEAT with a question waiting wears: the attention tone the Team
+ * tab's waiting card wears. Memoised like the inks above.
+ */
+let attentionInkCache: string | null = null;
+function attentionInk(): string {
+  attentionInkCache ??= readToken('--akg-attention-border');
+  return attentionInkCache;
+}
+
 @Component({
   selector: 'app-team-graph',
   imports: [
     CommonModule,
-    FormsModule,
-    DialogModule,
-    ButtonModule,
-    TextareaModule,
     NgxEchartsDirective,
-    PendingRequestComponent,
     EmptyStateComponent,
   ],
   templateUrl: './team-graph.component.html',
@@ -113,6 +115,7 @@ export class TeamGraphComponent {
   categoryService: CategoryService = inject(CategoryService);
   graphDataService: GraphDataService = inject(GraphDataService);
   selectionService: SelectionService = inject(SelectionService);
+  private readonly runGraph = inject(RunGraphService);
 
   echartsInstance: any;
   graphOptions: EChartsCoreOption = {};
@@ -120,6 +123,8 @@ export class TeamGraphComponent {
   nodes: any[] = [];
   edges: any[] = [];
   categories: any[] = [];
+  /** Waiting questions per seat agent_id: the seat ring, and nothing else. */
+  private waiting: ReadonlyMap<string, number> = new Map();
 
   /**
    * The data slices of `graphOptions`, HELD BY REFERENCE.
@@ -167,7 +172,8 @@ export class TeamGraphComponent {
       this.graphDataService.nodes$,
       this.graphDataService.edges$,
       this.graphDataService.categories$,
-    ]).subscribe(([updatedNodes, updatedEdges, updatedCats]) => {
+      this.runGraph.graph$,
+    ]).subscribe(([updatedNodes, updatedEdges, updatedCats, runGraph]) => {
       // INSIDE THE ZONE, and this is load-bearing rather than defensive.
       //
       // The chart is driven IMPERATIVELY — `updateChart()` hands echarts a new
@@ -189,6 +195,7 @@ export class TeamGraphComponent {
         this.nodes = updatedNodes;
         this.edges = updatedEdges;
         this.categories = updatedCats;
+        this.waiting = waitingBySeat(waitingSeatRuns(runGraph));
         this.updateChart();
         // AND THE TICK HAS TO BE ALLOWED IN. `zone.run` schedules a pass;
         // `markForCheck` is what lets it reach this template. The only parent
@@ -220,12 +227,7 @@ export class TeamGraphComponent {
     // canvas existed is already in the option object, seeded by `updateChart`.
     this.echartsInstance.on('click', (params: any) => {
       if (params.dataType === 'node') {
-        const selectable: Selectable = {
-          type: 'graph-node',
-          data: params.data,
-        };
-
-        this.selectionService.handleSelection(selectable);
+        this.selectionService.handleSelection(params.data);
       }
     });
 
@@ -257,10 +259,7 @@ export class TeamGraphComponent {
     const quiet = readToken('--akg-glyph-quiet');
     const fontFamily = readToken('--akg-font-ui');
 
-    const labelFormatter = (params: any) => {
-      const name = makeAgentNameUserFriendly(params.data.actorName);
-      return params.data.humanRequests?.length ? `${name} 🙋 ` : name;
-    };
+    const labelFormatter = (params: any) => makeAgentNameUserFriendly(params.data.actorName);
 
     const legend = {
       data: [] as string[],
@@ -452,8 +451,8 @@ export class TeamGraphComponent {
     // to restate the '#'-prefix rule inline, which made three copies of it in
     // a codebase whose `actor-kind.ts` opens by warning that a rule written
     // twice is a rule that drifts. `this.nodes` keeps every actor, because it
-    // is also what the empty-state overlay counts — a team of one agent and six tools is not an empty team,
-    // and a human request raised by an agent must still be findable.
+    // is also what the empty-state overlay counts — a team of one agent and six
+    // tools is not an empty team.
     const nodes = (this.nodes || []).filter((n) => !isToolNode(n));
 
     // Edges are keyed on `name` (the agent_id), not on `actorName`. An edge to
@@ -505,10 +504,15 @@ export class TeamGraphComponent {
        * the same red, so the one state you want to notice looked exactly like
        * the one you want to act on. The live accent is what the rest of the
        * console already uses to mean "this is running".
+       *
+       * A SEAT WITH A QUESTION WAITING is ringed in the attention tone instead,
+       * as its Team tab card is; it wins over working (a seat never thinks).
        */
-      const ring = n.thinking
-        ? { borderColor: live, borderWidth: 3 }
-        : undefined;
+      const ring = this.waiting.has(n.name)
+        ? { borderColor: attentionInk(), borderWidth: 3 }
+        : n.thinking
+          ? { borderColor: live, borderWidth: 3 }
+          : undefined;
       if (signal || !own) {
         return ring ? { ...n, itemStyle: { ...(n.itemStyle || {}), ...ring } } : n;
       }

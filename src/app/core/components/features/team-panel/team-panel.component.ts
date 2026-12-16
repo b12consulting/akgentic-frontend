@@ -4,11 +4,8 @@ import {
   Component,
   EventEmitter,
   inject,
-  Input,
   Output,
-  signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   combineLatest,
@@ -16,15 +13,11 @@ import {
   map,
   Observable,
   shareReplay,
-  take,
 } from 'rxjs';
 
-import { ApiService } from '../../../platform/http/api.service';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import {
   RunGraphService,
-  SeatQuestion,
-  seatQuestion,
   waitingSeatRuns,
 } from '../../../services/process/selectors/run-graph.selector';
 import {
@@ -33,10 +26,6 @@ import {
   InspectorTeamView,
   waitingBySeat,
 } from '../../../services/console/inspector/team-panel/team-members.selector';
-import {
-  SeatAnswer,
-  SeatAnswerDialogComponent,
-} from '../chat/run-tree/seat-answer-dialog.component';
 import { EmptyStateComponent } from '../../primitives/empty-state/empty-state.component';
 import { MemberCardComponent } from './member-card/member-card.component';
 import { ToolChipsComponent } from './member-card/tool-chips.component';
@@ -66,9 +55,8 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
  * old messages still render a name — that is a historical lookup, not a roster.
  *
  * A HUMAN SEAT's waiting questions come from the run graph: `waitingSeatRuns`,
- * counted per seat, the same list the Team tab's badge counts. A seat card's
- * Reply opens the answer dialog on that seat's OLDEST waiting question, read
- * through `seatQuestion` — the one answer path the run tree's Answer uses too.
+ * counted per seat, the same list the Team tab's badge counts. A seat card
+ * reports its id like any other; the host opens the seat's questions.
  * `RunGraphService` is BARE-injected for the same reason `GraphDataService` is:
  * it is process-scoped, and a re-provided one would be permanently empty.
  */
@@ -83,7 +71,6 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
     ToolChipsComponent,
     TaskBoardComponent,
     TokenUsagePanelComponent,
-    SeatAnswerDialogComponent,
   ],
   templateUrl: './team-panel.component.html',
   styleUrl: './team-panel.component.scss',
@@ -92,10 +79,6 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
 export class TeamPanelComponent {
   private readonly graph = inject(GraphDataService);
   private readonly runGraph = inject(RunGraphService);
-  private readonly apiService = inject(ApiService);
-
-  /** The open team: the id a seat's answer is posted under. */
-  @Input({ required: true }) processId!: string;
 
   /**
    * A member card was activated, by agent_id.
@@ -135,42 +118,4 @@ export class TeamPanelComponent {
     distinctUntilChanged(inspectorTeamsEqual),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
-
-  /** The question the open answer dialog answers; `null` while it is shut. A
-   *  signal: this panel is OnPush, and a field set from a subscription would
-   *  not repaint. */
-  readonly answer = signal<SeatQuestion | null>(null);
-
-  constructor() {
-    // Answered elsewhere (the run tree, another tab) while the dialog is open:
-    // close it, so a second answer is never posted.
-    this.runGraph.graph$.pipe(takeUntilDestroyed()).subscribe((g) => {
-      const open = this.answer();
-      if (open !== null && seatQuestion(g, open.key) === null) this.answer.set(null);
-    });
-  }
-
-  /** A seat card's Reply: its OLDEST waiting question (`waitingSeatRuns` is in
-   *  start order). Nothing opens if the seat was answered in between. `take(1)`
-   *  resolves synchronously: `graph$` is `shareReplay(1)`. */
-  onReply(agentId: string): void {
-    this.runGraph.graph$.pipe(take(1)).subscribe((g) => {
-      const run = waitingSeatRuns(g).find((r) => r.agent.agent_id === agentId);
-      const q = run === undefined ? null : seatQuestion(g, run.key);
-      if (q !== null) this.answer.set(q);
-    });
-  }
-
-  onAnswerVisibleChange(visible: boolean): void {
-    if (!visible) this.answer.set(null);
-  }
-
-  /** Keyed by the question's inner id. Nothing is shown optimistically: the
-   *  count drops when the seat's reply lands on the log. */
-  onSeatAnswer(answer: SeatAnswer): void {
-    this.answer.set(null);
-    this.apiService
-      .processHumanInput(this.processId, answer.content, answer.messageId)
-      .catch((err) => console.error('Failed to send human input:', err));
-  }
 }

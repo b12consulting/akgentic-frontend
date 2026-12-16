@@ -74,18 +74,12 @@ describe('a seat with a custom catalog role (HumanSupport)', () => {
     expect(runStatus(runGraphFold(ANSWERED, ENTRY), seatRun)).toBe('answered');
   });
 
-  it("graph fold: stamps the seat node a user proxy, not the entry point, and records the question on the asker", () => {
+  it("graph fold: stamps the seat node a user proxy, not the entry point", () => {
     const g = graphFold(ASKED, new CategoryService(), ENTRY);
     const seat = nodeOf(g, HUMAN_SUPPORT.agent_id);
     expect(seat.isUserProxy).toBeTrue();
     expect(seat.isEntryPoint).toBeFalse();
     expect(seat.symbol).toBe('circle');
-    const asker = nodeOf(g, MANAGER.agent_id);
-    expect(asker.humanRequests?.map((m) => m.message.id)).toEqual(['Q1']);
-
-    // The seat's answer clears it.
-    const after = graphFold(ANSWERED, new CategoryService(), ENTRY);
-    expect(nodeOf(after, MANAGER.agent_id).humanRequests).toEqual([]);
   });
 
   it('chat fold: classifies the question to the seat as rule 3', () => {
@@ -136,7 +130,7 @@ describe('an entry point that is not @Human (@Operator), beside a @Human seat', 
     expect(g.messages.get('Q1')?.from_entry_point).toBeFalse();
   });
 
-  it('graph fold: @Operator is stamped the entry point, @Human a seat with a question', () => {
+  it('graph fold: @Operator is stamped the entry point, @Human a seat', () => {
     const g = graphFold(LOG, new CategoryService(), ENTRY);
     const operator = nodeOf(g, OPERATOR.agent_id);
     const human = nodeOf(g, HUMAN.agent_id);
@@ -144,9 +138,6 @@ describe('an entry point that is not @Human (@Operator), beside a @Human seat', 
     expect(operator.isEntryPoint).toBeTrue();
     expect(human.isUserProxy).toBeTrue();
     expect(human.isEntryPoint).toBeFalse();
-    expect(nodeOf(g, MANAGER.agent_id).humanRequests?.map((m) => m.message.id)).toEqual([
-      'Q1',
-    ]);
   });
 
   it("chat fold: @Operator's turns are rules 1 and 2, a question to @Human rule 3", () => {
@@ -172,7 +163,6 @@ describe('an agent whose role is Human but whose flag says otherwise', () => {
   it('is classified as an agent by all three folds', () => {
     const g = graphFold(LOG, new CategoryService(), '@Operator');
     expect(nodeOf(g, NOT_HUMAN.agent_id).isUserProxy).toBeFalse();
-    expect(nodeOf(g, MANAGER.agent_id).humanRequests).toBeUndefined();
     expect(runGraphFold(LOG, '@Operator').runs.get(runKey('Q1', NOT_HUMAN.agent_id))?.seat)
       .toBeFalse();
     expect(chatFold(LOG, '@Operator').messages[0].rule).toBe(4);

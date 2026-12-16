@@ -1,12 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslationObject } from '@ngx-translate/core';
-import { provideMarkdown } from 'ngx-markdown';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { TeamPanelComponent } from './team-panel.component';
-import { ApiService } from '../../../platform/http/api.service';
 import { AkgenticMessage } from '../../../protocol/message.types';
 import { IngestionService } from '../../../services/process/event/ingestion.service';
 import { MessageLogService } from '../../../services/process/event/message-log.service';
@@ -14,9 +10,7 @@ import { NodeInterface } from '../../../services/process/models/types';
 import { ENTRY_NAME } from '../../../services/process/selectors/entry-name';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import { RunGraphService } from '../../../services/process/selectors/run-graph.selector';
-import { SeatAnswerDialogComponent } from '../chat/run-tree/seat-answer-dialog.component';
 import {
-  envId,
   HUMAN_SUPPORT,
   MANAGER,
   processed,
@@ -71,7 +65,6 @@ describe('TeamPanelComponent', () => {
   let fixture: ComponentFixture<TeamPanelComponent>;
   let nodes$: BehaviorSubject<NodeInterface[]>;
   let log: MessageLogService;
-  let api: jasmine.SpyObj<ApiService>;
 
   /** `translations` are registered BEFORE the first render: the pipe resolves a
    *  key once at bind time, and registering afterwards makes the assertion
@@ -85,18 +78,14 @@ describe('TeamPanelComponent', () => {
     initialLog: AkgenticMessage[] = [],
   ): Promise<void> {
     nodes$ = new BehaviorSubject<NodeInterface[]>(initial);
-    api = jasmine.createSpyObj<ApiService>('ApiService', ['processHumanInput']);
-    api.processHumanInput.and.returnValue(Promise.resolve());
 
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
-      imports: [TeamPanelComponent, NoopAnimationsModule],
+      imports: [TeamPanelComponent],
       providers: [
         MessageLogService,
         RunGraphService,
         { provide: ENTRY_NAME, useValue: of('@Human') },
-        { provide: ApiService, useValue: api },
-        provideMarkdown(),
         {
           provide: GraphDataService,
           useValue: {
@@ -127,7 +116,6 @@ describe('TeamPanelComponent', () => {
     log.appendAll(initialLog);
 
     fixture = TestBed.createComponent(TeamPanelComponent);
-    fixture.componentRef.setInput('processId', 'team-1');
     fixture.detectChanges();
   }
 
@@ -326,7 +314,7 @@ describe('TeamPanelComponent', () => {
 
   /**
    * A HUMAN SEAT on the Team tab: under the agent that hired it, its waiting
-   * questions counted, and a Reply that opens the answer dialog on the oldest.
+   * questions counted, and its card reporting its id like any other.
    */
   describe('human seats', () => {
     const SEAT_ID = HUMAN_SUPPORT.agent_id;
@@ -358,63 +346,11 @@ describe('TeamPanelComponent', () => {
       return host().querySelector('.member-waiting__count')?.textContent?.trim() ?? null;
     }
 
-    function dialog(): SeatAnswerDialogComponent {
-      return fixture.debugElement.query(By.directive(SeatAnswerDialogComponent))
-        .componentInstance as SeatAnswerDialogComponent;
-    }
-
-    function reply(): void {
-      host().querySelector<HTMLButtonElement>('.member-reply')!.click();
-      fixture.detectChanges();
-    }
-
     it('lists the seat under its hirer, and shows its count', async () => {
       await setup(team, COUNTS, twoQuestions);
 
       expect(memberNames()).toEqual(['@Manager', '@HumanSupport']);
       expect(count()).toBe('<<many:2>>');
-    });
-
-    it('Reply opens the dialog on the OLDEST waiting question', async () => {
-      await setup(team, COUNTS, twoQuestions);
-
-      reply();
-
-      expect(dialog().visible()).toBeTrue();
-      expect(dialog().messageId()).toBe('Q1');
-      expect(dialog().seat()).toEqual(HUMAN_SUPPORT);
-      expect(dialog().question()?.id).toBe('Q1');
-    });
-
-    it('sends the answer keyed by the question\'s inner id', async () => {
-      await setup(team, COUNTS, twoQuestions);
-      reply();
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      const area = document.querySelector<HTMLTextAreaElement>('app-seat-answer-dialog textarea')!;
-      area.value = 'yes';
-      area.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      document.querySelector<HTMLButtonElement>('app-seat-answer-dialog .seat-send')!.click();
-      fixture.detectChanges();
-
-      // The run's `message_id`: not its run key, not the envelope id.
-      expect(api.processHumanInput).toHaveBeenCalledOnceWith('team-1', 'yes', 'Q1');
-      expect(api.processHumanInput).not.toHaveBeenCalledWith('team-1', 'yes', envId('Q1', HUMAN_SUPPORT));
-      expect(fixture.componentInstance.answer()).toBeNull();
-    });
-
-    it('closes the open dialog when its question is answered elsewhere', async () => {
-      await setup(team, COUNTS, twoQuestions);
-      reply();
-      expect(dialog().visible()).toBeTrue();
-
-      log.appendAll([answerQ1]);
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.answer()).toBeNull();
-      expect(dialog().visible()).toBeFalse();
     });
 
     it('drops the count as answers land, and the line once none waits', async () => {
@@ -427,41 +363,16 @@ describe('TeamPanelComponent', () => {
       log.appendAll([answerQ2]);
       fixture.detectChanges();
       expect(count()).toBeNull();
-      expect(host().querySelector('.member-reply')).toBeNull();
     });
 
-    it('shuts the dialog on Cancel, and posts nothing', async () => {
-      await setup(team, COUNTS, twoQuestions);
-      reply();
-      expect(dialog().visible()).toBeTrue();
-
-      // Every way out of the dialog (Cancel, close, scrim, Escape) is `close()`.
-      dialog().close();
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.answer()).toBeNull();
-      expect(dialog().visible()).toBeFalse();
-      expect(api.processHumanInput).not.toHaveBeenCalled();
-    });
-
-    it('opens nothing for a seat with no waiting question', async () => {
-      await setup(team, COUNTS, twoQuestions);
-
-      fixture.componentInstance.onReply(MANAGER.agent_id);
-      fixture.componentInstance.onReply('nobody');
-
-      expect(fixture.componentInstance.answer()).toBeNull();
-    });
-
-    it("a seat card's main region selects nothing", async () => {
+    it('a seat card reports its id', async () => {
       await setup(team, COUNTS, twoQuestions);
       const seen: string[] = [];
       fixture.componentInstance.memberSelected.subscribe((id) => seen.push(id));
 
       host().querySelector<HTMLElement>('.member-card.seat')!.click();
-      reply();
 
-      expect(seen).toEqual([]);
+      expect(seen).toEqual([SEAT_ID]);
     });
   });
 });

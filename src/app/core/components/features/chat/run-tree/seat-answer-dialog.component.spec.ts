@@ -1,61 +1,78 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideMarkdown } from 'ngx-markdown';
+import { BehaviorSubject, firstValueFrom } from 'rxjs';
 
 import en from '../../../../platform/i18n/locales/en.json';
-import { MANAGER, SUPPORT, at } from '../../../../../../testing/run-log-builders';
+import * as B from '../../../../../../testing/run-log-builders';
 import {
   provideTranslateTesting,
   setTestTranslations,
 } from '../../../../../../testing/i18n-testing';
-import { RunMessage } from '../../../../services/process/selectors/run-graph.selector';
-import { SeatAnswer, SeatAnswerDialogComponent } from './seat-answer-dialog.component';
+import { ContextService } from '../../../../platform/context/context.service';
+import { ApiService } from '../../../../platform/http/api.service';
+import { AkgenticMessage } from '../../../../protocol/message.types';
+import { AkgentService } from '../../../../services/akgent.service';
+import {
+  RunGraph,
+  runGraphFold,
+  RunGraphService,
+} from '../../../../services/process/selectors/run-graph.selector';
+import { SelectionService } from '../../../../services/process/ui-state/selection.service';
+import { SeatAnswerDialogComponent } from './seat-answer-dialog.component';
 
-const QUESTION: RunMessage = {
-  id: 'S',
-  sender: MANAGER,
-  recipient: SUPPORT,
-  parent_id: 'U1',
-  timestamp: at(4),
-  content: 'Can we **refund** this order?',
-  absorbed_by: null,
-  from_entry_point: false,
-};
+const SEAT = B.HUMAN_SUPPORT;
+/** @Manager asks the seat Q1, then Q2; the seat answers Q1 with R1. */
+const LOG: AkgenticMessage[] = [
+  B.received('U1', B.MANAGER, 1),
+  B.sent('Q1', B.MANAGER, SEAT, 'U1', 2),
+  B.received('Q1', SEAT, 3),
+  B.sent('Q2', B.MANAGER, SEAT, 'U1', 4),
+  B.received('Q2', SEAT, 5),
+  B.sent('R1', SEAT, B.MANAGER, 'Q1', 6),
+];
 
 describe('SeatAnswerDialogComponent', () => {
   let fixture: ComponentFixture<SeatAnswerDialogComponent>;
-  let sent: SeatAnswer[];
-  let visibility: boolean[];
+  let graph$: BehaviorSubject<RunGraph>;
+  let api: jasmine.SpyObj<ApiService>;
+  let selection: SelectionService;
 
   beforeEach(async () => {
+    graph$ = new BehaviorSubject(runGraphFold(LOG, B.ENTRY));
+    api = jasmine.createSpyObj<ApiService>('ApiService', ['processHumanInput']);
+    api.processHumanInput.and.resolveTo();
     await TestBed.configureTestingModule({
       imports: [SeatAnswerDialogComponent, NoopAnimationsModule],
-      providers: [provideMarkdown(), provideTranslateTesting()],
+      providers: [
+        provideMarkdown(),
+        provideTranslateTesting(),
+        SelectionService,
+        { provide: AkgentService, useValue: jasmine.createSpyObj('AkgentService', ['select']) },
+        { provide: RunGraphService, useValue: { graph$ } },
+        { provide: ApiService, useValue: api },
+        { provide: ContextService, useValue: { currentProcessId$: new BehaviorSubject('team-1') } },
+      ],
     }).compileComponents();
     setTestTranslations(en);
+    selection = TestBed.inject(SelectionService);
     fixture = TestBed.createComponent(SeatAnswerDialogComponent);
-    sent = [];
-    visibility = [];
-    fixture.componentInstance.send.subscribe((a) => sent.push(a));
-    fixture.componentInstance.visibleChange.subscribe((v) => visibility.push(v));
   });
 
   afterEach(() => {
-    fixture.componentRef.setInput('visible', false);
+    selection.closeSeat();
     fixture.detectChanges();
   });
 
-  async function open(
-    question: RunMessage | null = QUESTION,
-    messageId: string | null = QUESTION.id,
-  ): Promise<void> {
-    fixture.componentRef.setInput('seat', SUPPORT);
-    fixture.componentRef.setInput('question', question);
-    fixture.componentRef.setInput('messageId', messageId);
-    fixture.componentRef.setInput('visible', true);
+  async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  }
+
+  async function open(seat: { agent_id: string; name: string } = SEAT): Promise<void> {
+    selection.openSeat(seat);
+    await settle();
   }
 
   function dialog(): HTMLElement {
@@ -64,122 +81,98 @@ describe('SeatAnswerDialogComponent', () => {
     return el;
   }
 
+  function entries(): HTMLElement[] {
+    return Array.from(dialog().querySelectorAll<HTMLElement>('.seat-entry'));
+  }
+
   function text(node: Element | null): string {
     return (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
-  async function type(value: string): Promise<void> {
+  /** Types into the one waiting entry (Q2) and returns its Send button. */
+  async function typeAnswer(value: string): Promise<HTMLButtonElement> {
     const area = dialog().querySelector<HTMLTextAreaElement>('textarea')!;
     area.value = value;
     area.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-  }
-
-  function sendButton(): HTMLButtonElement {
+    await settle();
     return dialog().querySelector<HTMLButtonElement>('.seat-send')!;
   }
 
-  it('heads "Answer as @X" and shows the asker, the send time and the question', async () => {
+  it('lists one entry per question, oldest first; an answered one shows its answer and no text area', async () => {
     await open();
-    expect(text(dialog().querySelector('.p-dialog-title'))).toBe('Answer as @Support');
-    const time = new Date(at(4)).toTimeString().slice(0, 5);
-    expect(text(dialog().querySelector('.seat-asked'))).toBe(`@Manager asked at ${time}`);
-    expect(dialog().querySelector('.seat-question-content strong')?.textContent).toBe('refund');
+    expect(text(dialog().querySelector('.p-dialog-title'))).toBe('Answer as @HumanSupport');
+    const [q1, q2] = entries();
+    expect(entries().length).toBe(2);
+    expect(text(q1.querySelector('.seat-question-content'))).toBe('content of Q1');
+    expect(text(q1.querySelector('.seat-answer markdown'))).toBe('content of R1');
+    expect(q1.querySelector('textarea')).toBeNull();
+    expect(text(q2.querySelector('.seat-question-content'))).toBe('content of Q2');
+    expect(q2.querySelector('textarea')).not.toBeNull();
   });
 
-  it('Send answer emits the trimmed text keyed by the question\'s inner id, then closes', async () => {
+  it("Send posts that entry's inner id, clears its draft and stays disabled until the answer lands", async () => {
     await open();
-    await type('  yes, refund it  ');
-    sendButton().click();
-    expect(sent).toEqual([{ content: 'yes, refund it', messageId: 'S' }]);
-    expect(visibility).toEqual([false]);
-    expect(fixture.componentInstance.draft).toBe('');
+    const send = await typeAnswer('  yes  ');
+    send.click();
+    await settle();
+    expect(api.processHumanInput).toHaveBeenCalledOnceWith('team-1', 'yes', 'Q2');
+    expect(fixture.componentInstance.drafts['Q2']).toBe('');
+    expect(send.disabled).toBeTrue();
+    expect(await firstValueFrom(selection.seat$)).not.toBeNull();
   });
 
-  it('a question missing from a replayed log is named as missing, and the answer still sends under the key', async () => {
-    await open(null, 'S');
-    expect(dialog().querySelector('.seat-asked')).toBeNull();
-    expect(text(dialog().querySelector('.seat-unknown-question'))).toBe(
-      'The question is not in the loaded log.',
-    );
-    await type('yes');
-    sendButton().click();
-    expect(sent).toEqual([{ content: 'yes', messageId: 'S' }]);
-  });
-
-  it('with no answer key nothing sends, even with a question and a draft', async () => {
-    await open(QUESTION, null);
-    await type('yes');
-    expect(sendButton().disabled).toBeTrue();
-    sendButton().click();
-    const area = dialog().querySelector<HTMLTextAreaElement>('textarea')!;
-    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
-    expect(sent).toEqual([]);
-  });
-
-  it('an empty or whitespace-only answer sends nothing, by click or Ctrl/⌘+Enter', async () => {
+  it('a failed answer keeps the dialog open with the typed text, and Send enabled again', async () => {
+    api.processHumanInput.and.rejectWith(new Error('boom'));
+    spyOn(console, 'error');
     await open();
-    await type('   ');
-    expect(sendButton().disabled).toBeTrue();
-    sendButton().click();
-    const area = dialog().querySelector<HTMLTextAreaElement>('textarea')!;
-    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
-    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true }));
-    expect(sent).toEqual([]);
-    expect(visibility).toEqual([]);
+    const send = await typeAnswer('yes');
+    send.click();
+    await settle();
+    expect(console.error).toHaveBeenCalled();
+    expect(await firstValueFrom(selection.seat$)).not.toBeNull();
+    expect(dialog().querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('yes');
+    expect(send.disabled).toBeFalse();
   });
 
-  it('Ctrl+Enter sends a non-empty answer', async () => {
+  it('a blank draft cannot be sent', async () => {
     await open();
-    await type('yes');
-    const area = dialog().querySelector<HTMLTextAreaElement>('textarea')!;
-    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
-    expect(sent).toEqual([{ content: 'yes', messageId: 'S' }]);
+    const send = await typeAnswer('   ');
+    expect(send.disabled).toBeTrue();
+    send.click();
+    expect(api.processHumanInput).not.toHaveBeenCalled();
   });
 
-  it('Cancel closes without sending and clears the draft', async () => {
+  it('Hide answered hides the answered entries, and is off again on the next opening', async () => {
     await open();
-    await type('draft');
-    dialog().querySelector<HTMLButtonElement>('.seat-cancel')!.click();
-    expect(sent).toEqual([]);
-    expect(visibility).toEqual([false]);
-    expect(fixture.componentInstance.draft).toBe('');
-  });
-
-  it('the close button closes without sending', async () => {
-    await open();
-    await type('draft');
+    fixture.componentInstance.hideAnswered.set(true);
+    await settle();
+    expect(entries().length).toBe(1);
+    expect(entries()[0].querySelector('textarea')).not.toBeNull();
     dialog().querySelector<HTMLButtonElement>('.p-dialog-close-button')!.click();
-    expect(sent).toEqual([]);
-    expect(visibility).toEqual([false]);
-    expect(fixture.componentInstance.draft).toBe('');
+    await settle();
+    await open();
+    expect(fixture.componentInstance.hideAnswered()).toBeFalse();
+    expect(entries().length).toBe(2);
   });
 
-  it('a click on the scrim closes without sending', async () => {
+  it('an answer landing in the log turns its entry answered', async () => {
     await open();
-    await type('draft');
-    const mask = document.querySelector<HTMLElement>('.p-dialog-mask')!;
-    mask.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    expect(sent).toEqual([]);
-    expect(visibility).toEqual([false]);
+    graph$.next(runGraphFold([...LOG, B.sent('R2', SEAT, B.MANAGER, 'Q2', 7)], B.ENTRY));
+    await settle();
+    expect(dialog().querySelector('textarea')).toBeNull();
+    expect(text(entries()[1].querySelector('.seat-answer markdown'))).toBe('content of R2');
   });
 
-  it('a close by the host clears the draft for the next question', async () => {
+  it('closing calls closeSeat', async () => {
     await open();
-    await type('draft');
-    fixture.componentRef.setInput('visible', false);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.draft).toBe('');
-    expect(sent).toEqual([]);
+    dialog().querySelector<HTMLButtonElement>('.p-dialog-close-button')!.click();
+    await settle();
+    expect(await firstValueFrom(selection.seat$)).toBeNull();
   });
 
-  it('Escape closes without sending', async () => {
-    await open();
-    await type('draft');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(sent).toEqual([]);
-    expect(visibility).toEqual([false]);
+  it('a seat with no questions shows the empty line', async () => {
+    await open(B.OPERATOR);
+    expect(entries()).toEqual([]);
+    expect(text(dialog().querySelector('.seat-empty'))).toBe('No questions yet.');
   });
 });

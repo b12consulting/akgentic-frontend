@@ -170,8 +170,10 @@
         "asked": "{{agent}} a demandé à {{time}}",
         "placeholder": "Saisissez votre réponse…",
         "send": "Envoyer la réponse",
-        "cancel": "Annuler",
-        "unknownQuestion": "La question ne figure pas dans le journal chargé."
+        "unknownQuestion": "La question ne figure pas dans le journal chargé.",
+        "hideAnswered": "Masquer les réponses",
+        "answered": "Répondu à {{time}}",
+        "empty": "Aucune question pour l'instant."
       }
     }
   },
@@ -352,7 +354,6 @@
     "waiting": "{{count}} en attente",
     "questionsWaitingOne": "{{count}} question en attente",
     "questionsWaitingMany": "{{count}} questions en attente",
-    "reply": "Répondre",
     "replyAs": "Répondre en tant que {{seat}}",
     "memberActive": "Actif",
     "memberIdle": "Inactif",

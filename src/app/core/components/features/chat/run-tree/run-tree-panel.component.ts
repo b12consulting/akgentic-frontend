@@ -16,9 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import { DisplayActorNamePipe } from '../../../../shared/util/util';
-import { ApiService } from '../../../../platform/http/api.service';
 import { ContextService } from '../../../../platform/context/context.service';
-import { ActorAddress } from '../../../../protocol/message.types';
 import { CategoryService } from '../../../../services/category.service';
 import { IngestionService } from '../../../../services/process/event/ingestion.service';
 import { defaultRecipientName } from '../../../../services/process/selectors/actor-kind';
@@ -35,9 +33,6 @@ import {
   EMPTY_RUN_GRAPH,
   RunGraph,
   RunKey,
-  RunMessage,
-  runStatus,
-  seatQuestion,
 } from '../../../../services/process/selectors/run-graph.selector';
 import {
   isYourMessage,
@@ -55,11 +50,11 @@ import {
   RunSelectionOrigin,
   RunSelectionState,
 } from '../../../../services/process/ui-state/run-selection';
+import { SelectionService } from '../../../../services/process/ui-state/selection.service';
 import { TraceFoldState } from '../../../../services/process/ui-state/trace-fold-state';
 import { ChatMessageComponent } from '../message/chat-message.component';
 import { FeedbackComponent } from '../message/feedback.component';
 import { ProcessUserInputComponent } from '../user-input/user-input.component';
-import { SeatAnswer, SeatAnswerDialogComponent } from './seat-answer-dialog.component';
 import { TraceCardComponent } from './trace-card.component';
 import { TranscriptScroll } from './transcript-scroll';
 
@@ -93,7 +88,6 @@ const FLASH_MS = 1200;
     DisplayActorNamePipe,
     FeedbackComponent,
     ProcessUserInputComponent,
-    SeatAnswerDialogComponent,
     TraceCardComponent,
     TranslatePipe,
   ],
@@ -116,7 +110,7 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   private readonly runTree: RunTreeService = inject(RunTreeService);
   private readonly ingestionService: IngestionService = inject(IngestionService);
   private readonly contextService: ContextService = inject(ContextService);
-  private readonly apiService: ApiService = inject(ApiService);
+  private readonly selection: SelectionService = inject(SelectionService);
   private readonly graphDataService: GraphDataService = inject(GraphDataService);
   private readonly categoryService: CategoryService = inject(CategoryService);
 
@@ -142,15 +136,6 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   readonly flashingRun = signal<RunKey | null>(null);
   private nodeFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // --- answering a seat from the tree --------------------------------------
-  answerVisible = false;
-  answerSeat: ActorAddress | null = null;
-  answerQuestion: RunMessage | null = null;
-  /** The question's inner id, the key the answer is posted under. */
-  answerMessageId: string | null = null;
-  /** The seat run the open dialog answers, so an answer that lands from
-   *  elsewhere closes it. */
-  private answerKey: RunKey | null = null;
   private view: RunTreeView = { timeline: [], tail: [], tailNotes: new Map() };
   /** Rule-6 markers the person reading opened; re-applied to each emission's copies. */
   private expandedMarkers = new Set<string>();
@@ -211,7 +196,6 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
     this.beforeYours = this.buildBeforeYours();
     this.cards = this.buildCards(state);
     this.bubbleIds = this.buildBubbleIds(state.view);
-    this.closeAnsweredDialog();
     this.scroll.onEmission(this.latestYoursId(), this.messageRowCount());
   }
 
@@ -371,38 +355,11 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   // The tree's outputs
   // ---------------------------------------------------------------------------
 
-  /** A waiting seat's Answer button: the dialog's inputs come from
-   *  `seatQuestion`, the one answer path the Team tab's Reply reads too. A
-   *  replay that starts after the question was asked can still answer it: the
-   *  dialog then says the question is not in the loaded log. */
+  /** A waiting seat's Answer button opens that seat's dialog, which lists
+   *  every question sent to it. */
   onAnswer(key: RunKey): void {
-    const q = seatQuestion(this.graph, key);
-    if (q === null) return;
-    this.answerKey = q.key;
-    this.answerSeat = q.seat;
-    this.answerMessageId = q.messageId;
-    this.answerQuestion = q.question;
-    this.answerVisible = true;
-  }
-
-  /** A seat answered from elsewhere (another tab) while its
-   *  dialog is open: close it, so a second answer is never posted. */
-  private closeAnsweredDialog(): void {
-    if (!this.answerVisible || this.answerKey === null) return;
-    if (runStatus(this.graph, this.answerKey) !== 'waiting') this.answerVisible = false;
-  }
-
-  /** Keyed by the question's inner id. Nothing is inserted: the node turns
-   *  `answered` when the seat's reply arrives on the log. */
-  onSeatAnswer(answer: SeatAnswer): void {
-    this.answerVisible = false;
-    this.apiService
-      .processHumanInput(this.processId, answer.content, answer.messageId)
-      .catch((err) => console.error('Failed to send human input:', err));
-  }
-
-  onAnswerVisibleChange(visible: boolean): void {
-    this.answerVisible = visible;
+    const run = this.graph.runs.get(key);
+    if (run) this.selection.openSeat(run.agent);
   }
 
   onHumanRowHover(bubble: string | null): void {

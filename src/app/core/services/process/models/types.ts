@@ -1,11 +1,3 @@
-import { SentMessage } from '../../../protocol/message.types';
-
-export interface ChatMessageInterface {
-  name: string;
-  actorName: string;
-  humanRequests?: SentMessage[];
-}
-
 export interface NodeInterface {
   name: string;
   role: string;
@@ -27,7 +19,6 @@ export interface NodeInterface {
    */
   isEntryPoint: boolean;
   itemStyle?: any;
-  humanRequests?: SentMessage[];
   errorMessage?: string;
   /**
    * IS THIS AGENT WORKING RIGHT NOW?

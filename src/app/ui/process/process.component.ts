@@ -40,6 +40,8 @@ import { WorkspaceTabsComponent } from '../../core/components/features/workspace
 import { BehaviorSubject, combineLatest, Observable, Subscription } from 'rxjs';
 import { distinctUntilChanged, map, take } from 'rxjs/operators';
 import { RunTreePanelComponent } from '../../core/components/features/chat/run-tree/run-tree-panel.component';
+import { SeatAnswerDialogComponent } from '../../core/components/features/chat/run-tree/seat-answer-dialog.component';
+import { isSeatNode } from '../../core/services/process/selectors/actor-kind';
 import { GraphDataService } from '../../core/services/process/selectors/graph.selector';
 import {
   RunGraphService,
@@ -67,6 +69,7 @@ import { SplitDividerComponent } from '../../core/components/primitives/split-di
     WorkspaceTabsComponent,
     // Epic 55: the run-tree transcript, the conversation pane's chat.
     RunTreePanelComponent,
+    SeatAnswerDialogComponent,
     // Epic 55: the inspector's Run tab, the selected run in detail.
     RunInspectorComponent,
     // The conversation's title bar and the inspector frame. Both are pieces of
@@ -600,19 +603,16 @@ export class ProcessComponent implements OnChanges, AfterViewInit, OnDestroy {
    *
    * The panel reports an agent_id and nothing else, on purpose — it has no
    * business knowing which tab strip it is sitting in. Resolving that id to a
-   * node and deciding what "select" means is this component's job, and it is
-   * the SAME job the graph's node click does: it builds the identical
-   * `Selectable` and hands it to the identical service. Two surfaces that
-   * select a member must select it the same way, or the Member tab shows one
-   * agent while the graph highlights another.
-   *
-   * (This used to name `TreeComponent.onNodeClick`. That component was deleted
-   * when the hierarchy tab became the graph alone — the graph is the other
-   * surface now.)
+   * node is this component's job; what the click means is the SAME job the
+   * graph's node click does: the node goes to `handleSelection`, which opens a
+   * seat's questions and selects any other member. Two surfaces that select a
+   * member must select it the same way, or the Member tab shows one agent
+   * while the graph highlights another.
    *
    * Switching to `member` afterwards is the half the mock leaves out: without
    * it the click updates a pane the user is not looking at, which reads as the
-   * card being inert.
+   * card being inert. A seat's card leaves the inspector where it is: the
+   * Member tab lists agents only.
    *
    * `take(1)` over `nodes$` rather than a held array: `graph$` is
    * `shareReplay(1)`, so this resolves synchronously off the latest fold, and
@@ -628,8 +628,8 @@ export class ProcessComponent implements OnChanges, AfterViewInit, OnDestroy {
       if (!node) {
         return;
       }
-      this.selectionService.handleSelection({ type: 'tree-node', data: node });
-      this.setVisualizationMode('member');
+      this.selectionService.handleSelection(node);
+      if (!isSeatNode(node)) this.setVisualizationMode('member');
     });
   }
 }

@@ -117,54 +117,6 @@ export class GraphBuilder {
       category: 0,
     };
   }
-
-  /**
-   * Pure variant of `setHumanRequest`: returns a new nodes array with the
-   * targeted node replaced by a new object carrying an updated
-   * `humanRequests`. Returns the SAME `nodes` reference when no change is
-   * required (AC7 reference-equality contract).
-   *
-   * A question is one sent to a human SEAT (`isSeat` against `entryName`),
-   * whatever the seat's catalog role.
-   */
-  setHumanRequestPure(nodes: NodeInterface[], entryName: string): NodeInterface[] {
-    if (!isSentMessage(this.message)) return nodes;
-    if (!isSeat(this.message.recipient, entryName)) return nodes;
-    if (this.message.message.display_type !== 'other') return nodes;
-
-    const senderId = this.message.sender?.agent_id;
-    const idx = nodes.findIndex((n) => n.name === senderId);
-    if (idx === -1) return nodes;
-    const target = nodes[idx];
-    const updated: NodeInterface = {
-      ...target,
-      humanRequests: [...(target.humanRequests || []), this.message],
-    };
-    return [...nodes.slice(0, idx), updated, ...nodes.slice(idx + 1)];
-  }
-
-  /**
-   * Pure variant of `unSetHumanRequest`: returns a new nodes array with the
-   * targeted node replaced by a new object whose `humanRequests` has the
-   * answered entry removed. Returns the SAME `nodes` reference when no change
-   * is required (AC7 reference-equality contract).
-   */
-  unSetHumanRequestPure(nodes: NodeInterface[]): NodeInterface[] {
-    if (!isSentMessage(this.message)) return nodes;
-    if (!this.message.sender || !isHuman(this.message.sender)) return nodes;
-    const recipientId = this.message.recipient?.agent_id;
-    const parentMessageId = this.message.message.parent_id;
-    const idx = nodes.findIndex((n) => n.name === recipientId);
-    if (idx === -1) return nodes;
-    const target = nodes[idx];
-    if (!target.humanRequests) return nodes;
-    const filtered = target.humanRequests.filter(
-      (m: SentMessage) => m.message.id !== parentMessageId,
-    );
-    if (filtered.length === target.humanRequests.length) return nodes;
-    const updated: NodeInterface = { ...target, humanRequests: filtered };
-    return [...nodes.slice(0, idx), updated, ...nodes.slice(idx + 1)];
-  }
 }
 
 /**
@@ -253,23 +205,13 @@ function applyStartMessage(
   return { ...state, nodes: [...state.nodes, node], squad: nextSquad };
 }
 
-function applySentMessage(
-  state: GraphState,
-  msg: SentMessage,
-  entryName: string,
-): GraphState {
+function applySentMessage(state: GraphState, msg: SentMessage): GraphState {
   const builder = new GraphBuilder(msg);
   let nextEdges = state.edges;
   if (builder.isNewEdge(state.edges)) {
     nextEdges = [...state.edges, builder.buildEdge()];
   }
-  // Immutable human-request bookkeeping (AC7): return a fresh nodes array
-  // with only the targeted node replaced when changes occur; otherwise the
-  // same reference. Replaces the former in-place mutation of
-  // `node.humanRequests` which silently skipped OnPush change detection.
   let nextNodes = state.nodes;
-  nextNodes = builder.setHumanRequestPure(nextNodes, entryName);
-  nextNodes = builder.unSetHumanRequestPure(nextNodes);
 
   // Clear error state if the sender recovered (sent a message after an error).
   const senderId = msg.sender?.agent_id;
@@ -377,7 +319,7 @@ export function graphStep(
         ? applyStartMessage(state, msg, categoryService, entryName)
         : state;
     case 'SentMessage':
-      return isSentMessage(msg) ? applySentMessage(state, msg, entryName) : state;
+      return isSentMessage(msg) ? applySentMessage(state, msg) : state;
     case 'ReceivedMessage':
       return isReceivedMessage(msg) ? applyReceivedMessage(state, msg) : state;
     case 'ProcessedMessage':

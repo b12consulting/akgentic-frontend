@@ -317,12 +317,6 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
     expect(inspector().badges).toEqual({ team: 0 });
   });
 
-  it('(Epic 66) binds the open team id on the Team panel', () => {
-    const panel = (fixture.nativeElement as HTMLElement).querySelector('app-team-panel');
-    // A custom element under the schema: the binding lands as a property.
-    expect((panel as unknown as { processId?: string }).processId).toBe(component.processId);
-  });
-
   /**
    * The height chain, measured rather than inspected.
    *
@@ -509,14 +503,33 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
 
     component.onMemberSelected('agent-7');
 
-    // The same `Selectable` the team tree builds. Two surfaces that select a
-    // member must select it identically, or the Member tab and the tree
+    // The node itself, as the graph's click hands it. Two surfaces that select
+    // a member must select it identically, or the Member tab and the graph
     // disagree about who is showing.
-    expect(selection.handleSelection).toHaveBeenCalledOnceWith({
-      type: 'tree-node',
-      data: node,
-    });
+    expect(selection.handleSelection).toHaveBeenCalledOnceWith(node);
     expect(component.currentVisualizationMode).toBe('member');
+  });
+
+  it("a seat's card hands its node to the selection and leaves the inspector where it is", () => {
+    type GraphNodeStub = Pick<NodeInterface, 'name' | 'actorName' | 'isUserProxy' | 'isEntryPoint'>;
+    const graph = TestBed.inject(GraphDataService) as unknown as {
+      nodes$: BehaviorSubject<GraphNodeStub[]>;
+    };
+    const seat: GraphNodeStub = {
+      name: 'support-id',
+      actorName: '@Support',
+      isUserProxy: true,
+      isEntryPoint: false,
+    };
+    graph.nodes$.next([seat]);
+    const selection = TestBed.inject(
+      SelectionService,
+    ) as unknown as { handleSelection: jasmine.Spy };
+
+    component.onMemberSelected('support-id');
+
+    expect(selection.handleSelection).toHaveBeenCalledOnceWith(seat);
+    expect(component.currentVisualizationMode).toBe('team');
   });
 
   it('(Epic 56) drops a member selection whose agent is no longer on the team', () => {

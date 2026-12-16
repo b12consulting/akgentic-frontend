@@ -21,6 +21,7 @@ import {
   RunSelection,
   RunSelectionState,
 } from '../../../../services/process/ui-state/run-selection';
+import { SelectionService } from '../../../../services/process/ui-state/selection.service';
 import { TraceFoldState } from '../../../../services/process/ui-state/trace-fold-state';
 import { provideTranslateTesting } from '../../../../../../testing/i18n-testing';
 import {
@@ -42,7 +43,6 @@ import {
 import {
   CASE_3,
   CASE_5,
-  CASE_5_ANSWER,
   CASE_5_PREFIX,
   CASE_5_VARIANT,
 } from '../../../../../../testing/run-log-cases';
@@ -66,11 +66,11 @@ function apiSpy(): jasmine.SpyObj<ApiService> {
 
 describe('RunTreePanelComponent', () => {
   let log: MessageLogService;
-  let api: jasmine.SpyObj<ApiService>;
+  let selection: { openSeat: jasmine.Spy };
   let ingestion: { commands: { snapshot: () => [] }; loadingProcess$: BehaviorSubject<boolean>; init: jasmine.Spy };
 
   beforeEach(async () => {
-    api = apiSpy();
+    selection = { openSeat: jasmine.createSpy('openSeat') };
     ingestion = {
       commands: { snapshot: () => [] },
       loadingProcess$: new BehaviorSubject<boolean>(false),
@@ -96,7 +96,8 @@ describe('RunTreePanelComponent', () => {
             setFeedback: () => Promise.resolve(),
           },
         },
-        { provide: ApiService, useValue: api },
+        { provide: ApiService, useValue: apiSpy() },
+        { provide: SelectionService, useValue: selection },
         { provide: GraphDataService, useValue: { nodes$: new BehaviorSubject<NodeInterface[]>([]) } },
         { provide: IngestionService, useValue: ingestion },
         MessageService,
@@ -571,87 +572,16 @@ describe('RunTreePanelComponent', () => {
     return seat?.querySelector('.node-status')?.getAttribute('data-status') ?? null;
   }
 
-  it('answers a waiting seat from its node, keyed by the question, with no optimistic insert', async () => {
+  it("a waiting seat's Answer opens that seat's dialog; an unknown key opens nothing", () => {
     log.appendAll(CASE_5_PREFIX);
     const fixture = mount();
     openCard(fixture, runKey('U1', M));
     el(fixture).querySelector<HTMLButtonElement>('.node-answer')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
 
-    const area = document.querySelector<HTMLTextAreaElement>('app-seat-answer-dialog textarea')!;
-    area.value = 'yes';
-    area.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    document.querySelector<HTMLButtonElement>('app-seat-answer-dialog .seat-send')!.click();
-    fixture.detectChanges();
-
-    // The question's INNER id: not the run key, not the envelope id.
-    expect(api.processHumanInput).toHaveBeenCalledOnceWith('team-1', 'yes', 'S');
-    expect(fixture.componentInstance.answerVisible).toBeFalse();
+    expect(selection.openSeat).toHaveBeenCalledOnceWith(SUPPORT);
+    fixture.componentInstance.onAnswer(runKey('nope', SUPPORT.agent_id));
+    expect(selection.openSeat).toHaveBeenCalledTimes(1);
     expect(seatStatus(fixture)).toBe('waiting');
-    expect(el(fixture).querySelector('.node-answer')).not.toBeNull();
-
-    log.appendAll(CASE_5_ANSWER);
-    fixture.detectChanges();
-    expect(seatStatus(fixture)).toBe('answered');
-    expect(el(fixture).querySelector('.node-answer')).toBeNull();
-  });
-
-  it('an answer that lands from elsewhere closes the open dialog; an answered seat never opens it', () => {
-    log.appendAll(CASE_5_PREFIX);
-    const fixture = mount();
-    const seat = runKey('S', SUPPORT.agent_id);
-    fixture.componentInstance.onAnswer(seat);
-    expect(fixture.componentInstance.answerVisible).toBeTrue();
-
-    log.appendAll(CASE_5_ANSWER);
-    fixture.detectChanges();
-    expect(fixture.componentInstance.answerVisible).toBeFalse();
-
-    fixture.componentInstance.onAnswer(seat);
-    expect(fixture.componentInstance.answerVisible).toBeFalse();
-    expect(api.processHumanInput).not.toHaveBeenCalled();
-  });
-
-  it('logs a failed answer; the dialog is already closed', async () => {
-    const error = spyOn(console, 'error');
-    api.processHumanInput.and.returnValue(Promise.reject(new Error('down')));
-    log.appendAll(CASE_5_PREFIX);
-    const fixture = mount();
-    fixture.componentInstance.onAnswer(runKey('S', SUPPORT.agent_id));
-    fixture.componentInstance.onSeatAnswer({ content: 'yes', messageId: 'S' });
-    await fixture.whenStable();
-    expect(fixture.componentInstance.answerVisible).toBeFalse();
-    expect(error).toHaveBeenCalledWith('Failed to send human input:', jasmine.any(Error));
-  });
-
-  it('answers a waiting seat whose question is not in the loaded log, keyed by the seat run', async () => {
-    // A replay that starts after @Manager asked: the seat's run is there, the
-    // question is not. The seat run's `message_id` is the question's inner id.
-    log.appendAll([received('S', SUPPORT, 6), processed('S', SUPPORT, 7)]);
-    const fixture = mount();
-    const seat = runKey('S', SUPPORT.agent_id);
-    fixture.componentInstance.onAnswer(seat);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.answerVisible).toBeTrue();
-    expect(fixture.componentInstance.answerQuestion).toBeNull();
-    expect(text(document.querySelector('app-seat-answer-dialog .seat-unknown-question'))).toBe(
-      'chat.runTree.answerDialog.unknownQuestion',
-    );
-
-    const area = document.querySelector<HTMLTextAreaElement>('app-seat-answer-dialog textarea')!;
-    area.value = 'yes';
-    area.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    document.querySelector<HTMLButtonElement>('app-seat-answer-dialog .seat-send')!.click();
-    fixture.detectChanges();
-
-    expect(api.processHumanInput).toHaveBeenCalledOnceWith('team-1', 'yes', 'S');
   });
 
   it('opening a card reveals a seat two levels down; its sibling branch stays folded', () => {
