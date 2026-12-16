@@ -161,6 +161,12 @@ describe('SeatAnswerDialogComponent', () => {
     await settle();
     expect(dialog().querySelector('textarea')).toBeNull();
     expect(text(entries()[1].querySelector('.seat-answer markdown'))).toBe('content of R2');
+
+    // Every question answered, then hidden: the list is empty, but it is not "no questions".
+    fixture.componentInstance.hideAnswered.set(true);
+    await settle();
+    expect(entries()).toEqual([]);
+    expect(dialog().querySelector('.seat-empty')).toBeNull();
   });
 
   it('closing calls closeSeat', async () => {

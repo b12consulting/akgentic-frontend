@@ -62,6 +62,9 @@
       }
     </div>
   } @empty {
-    <div class="seat-empty">{{ 'chat.runTree.answerDialog.empty' | translate }}</div>
+    <!-- Not under Hide answered: an emptied filter is not "no questions". -->
+    @if (!hideAnswered()) {
+      <div class="seat-empty">{{ 'chat.runTree.answerDialog.empty' | translate }}</div>
+    }
   }
 </p-dialog>

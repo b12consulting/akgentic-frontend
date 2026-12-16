@@ -1,9 +1,10 @@
 <!--
   Three sections, one column: the person, the team, the meter.
 
-  The human card is deliberately NOT part of the member loop. It is the only row
-  that is not an agent, it is always first, and it carries a different sub-line —
-  folding it into the list would mean a card that has to ask what it is.
+  The human card is deliberately NOT part of the member loop. It is the person
+  speaking for the team (a seat is a member), it is always first, and it carries
+  a different sub-line — folding it into the list would mean a card that has to
+  ask what it is.
 -->
 @if (view$ | async; as view) {
   @if (view.human === null && view.members.length === 0) {
