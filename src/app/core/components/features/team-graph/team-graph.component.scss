@@ -9,10 +9,9 @@
   min-height: 0;
 }
 
-/* The column that holds the graph card and the human-request row under it.
-   The card (`.akg-graph-card`, global — the knowledge graph's card) is the
-   positioning context for the empty-state overlay, so `inset: 0` covers the
-   canvas and never the request row. `padding-top` is the knowledge graph's
+/* The column that holds the graph card. The card (`.akg-graph-card`, global —
+   the knowledge graph's card) is the positioning context for the empty-state
+   overlay, so `inset: 0` covers the canvas. `padding-top` is the knowledge graph's
    `.kg-view` inset, so the two cards start the same distance below the strip. */
 .graph-component-container {
   display: flex;

@@ -121,6 +121,17 @@ describe('SeatAnswerDialogComponent', () => {
     expect(await firstValueFrom(selection.seat$)).not.toBeNull();
   });
 
+  it('an entry already answered from here is not posted again, even typed into anew', async () => {
+    await open();
+    (await typeAnswer('yes')).click();
+    await settle();
+    const send = await typeAnswer('yes again');
+    expect(send.disabled).toBeTrue();
+    send.click();
+    await fixture.componentInstance.send(fixture.componentInstance.entries()[1]);
+    expect(api.processHumanInput).toHaveBeenCalledTimes(1);
+  });
+
   it('a failed answer keeps the dialog open with the typed text, and Send enabled again', async () => {
     api.processHumanInput.and.rejectWith(new Error('boom'));
     spyOn(console, 'error');

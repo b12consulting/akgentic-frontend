@@ -45,9 +45,7 @@ export interface ChatMessage {
   /** Outer `SentMessage` envelope id — used to route human replies back to
    *  the backend (backend's `_find_message` looks up by this id). */
   id: string;
-  /** Inner `BaseMessage.id` — the id that `parent_id` references. Used for
-   *  notification-clearing / reply linkage. Mirrors the graph-data.service
-   *  contract (`m.message.id` ↔ reply `m.message.parent_id`). */
+  /** Inner `BaseMessage.id` — the id a reply's `parent_id` references. */
   message_id: string;
   /** Inner `BaseMessage.parent_id` — points to the replied-to message's
    *  `message_id` (NOT its outer envelope `id`). */

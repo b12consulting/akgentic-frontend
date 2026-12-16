@@ -303,7 +303,7 @@ function applyErrorMessage(state: GraphState, msg: ErrorMessage): GraphState {
  * Pure per-message transition (Task 1.3). Discriminates on `__model__` and
  * delegates to a helper. Returns `state` unchanged for unhandled
  * discriminants (FR11 passthrough — AC6). `entryName` is the team's entry
- * point, which the node stamps and the human-request bookkeeping read.
+ * point, which the start message's node stamps.
  */
 export function graphStep(
   state: GraphState,

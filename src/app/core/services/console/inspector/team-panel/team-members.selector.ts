@@ -329,7 +329,7 @@ function membersEqual(
     a.active === b.active &&
     // AND THE WAITING COUNT. It changes on a run-graph emission while the
     // roster stands still; omitted here, `distinctUntilChanged` would swallow
-    // it and a seat card would never show its question, nor its Reply.
+    // it and a seat card would never show its waiting line.
     a.waiting === b.waiting &&
     // AND THE COLOUR. It is derived from the agent's POSITION in the roster, so
     // it can change while every other field on the row stays put — an agent

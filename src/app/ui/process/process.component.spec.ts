@@ -200,6 +200,7 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
 
     const selectionService = {
       handleSelection: jasmine.createSpy('handleSelection'),
+      closeSeat: () => undefined,
     };
 
     const feedbackService = {};
@@ -740,7 +741,10 @@ describe('ProcessComponent (Story 10-2 — single-fetch navigation)', () => {
 
     const chatService = {};
 
-    const selectionService = { handleSelection: jasmine.createSpy('handleSelection') };
+    const selectionService = {
+      handleSelection: jasmine.createSpy('handleSelection'),
+      closeSeat: () => undefined,
+    };
     const feedbackService = {};
     const viewService = {
       isRightColumnCollapsed$: new BehaviorSubject<boolean>(false),
@@ -915,7 +919,10 @@ describe('ProcessComponent (Story 52-1 — team id as an input)', () => {
           },
         },
         { provide: ChatService, useValue: {} },
-        { provide: SelectionService, useValue: { handleSelection: () => undefined } },
+        {
+          provide: SelectionService,
+          useValue: { handleSelection: () => undefined, closeSeat: () => undefined },
+        },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
         RunSelectionState,
@@ -1233,7 +1240,10 @@ describe('ProcessComponent (R3 — arrangeable, resizable panes)', () => {
           },
         },
         { provide: ChatService, useValue: {} },
-        { provide: SelectionService, useValue: { handleSelection: () => undefined } },
+        {
+          provide: SelectionService,
+          useValue: { handleSelection: () => undefined, closeSeat: () => undefined },
+        },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
         RunSelectionState,
@@ -1851,7 +1861,10 @@ describe('ProcessComponent — hiding inspector tabs per deployment (W18b)', () 
         { provide: ChatService, useValue: chatService },
         {
           provide: SelectionService,
-          useValue: { handleSelection: jasmine.createSpy('handleSelection') },
+          useValue: {
+            handleSelection: jasmine.createSpy('handleSelection'),
+            closeSeat: () => undefined,
+          },
         },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
@@ -1993,7 +2006,10 @@ describe('ProcessComponent — a run selection opens the Run tab (Epic 55)', () 
           },
         },
         { provide: ChatService, useValue: {} },
-        { provide: SelectionService, useValue: { handleSelection: () => undefined } },
+        {
+          provide: SelectionService,
+          useValue: { handleSelection: () => undefined, closeSeat: () => undefined },
+        },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
         RunSelectionState,
