@@ -28,6 +28,7 @@ import {
   TraceRunNode,
   TraceTreeChild,
 } from '../../../../services/process/selectors/trace-tree';
+import { isHuman } from '../../../../services/process/selectors/actor-kind';
 import { actorInitial, DisplayActorNamePipe } from '../../../../shared/util/util';
 import { RunSelectionState } from '../../../../services/process/ui-state/run-selection';
 import { TraceFoldState } from '../../../../services/process/ui-state/trace-fold-state';
@@ -198,6 +199,9 @@ export class TraceTreeComponent {
   initialOf(agent: ActorAddress): string {
     return actorInitial(agent.name);
   }
+
+  /** A person, the entry point or a seat, wears the human ground, as on the Team card. */
+  readonly isHuman = isHuman;
 
   bubbleOf(messageId: string): string | null {
     return this.bubbleIds().get(messageId) ?? null;

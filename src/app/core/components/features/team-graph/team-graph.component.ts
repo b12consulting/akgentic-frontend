@@ -98,6 +98,36 @@ function attentionInk(): string {
   return attentionInkCache;
 }
 
+/**
+ * A waiting seat's label, drawn inside its node and centred: the name, the
+ * count in the Team tab badge's pill, and an empty line matching the name's,
+ * so the count sits on the node's centre and the name above it. The rich text
+ * lives on THIS label only: on the series it re-anchors every plain label by a
+ * measured offset, and the names drift off their nodes. Memoised.
+ */
+let waitingLabelCache: object | null = null;
+function waitingLabel(): object {
+  waitingLabelCache ??= {
+    position: 'inside',
+    align: 'center',
+    rich: {
+      // (40 + the pill's 14) / 2 = 27px: where `top` + `distance` puts every other name.
+      name: { lineHeight: 40 },
+      // Without the label's halo, which would eat the digit.
+      badge: {
+        backgroundColor: readToken('--akg-attention-fg'),
+        color: readToken('--akg-attention-bg'),
+        borderRadius: 7,
+        padding: [2, 5],
+        fontSize: 10,
+        fontWeight: 600,
+        textBorderWidth: 0,
+      },
+    },
+  };
+  return waitingLabelCache;
+}
+
 @Component({
   selector: 'app-team-graph',
   imports: [
@@ -259,7 +289,12 @@ export class TeamGraphComponent {
     const quiet = readToken('--akg-glyph-quiet');
     const fontFamily = readToken('--akg-font-ui');
 
-    const labelFormatter = (params: any) => makeAgentNameUserFriendly(params.data.actorName);
+    // A waiting seat's count goes in its node: see `waitingLabel`.
+    const labelFormatter = (params: any) => {
+      const name = makeAgentNameUserFriendly(params.data.actorName);
+      const waiting = params.data.waiting;
+      return waiting ? `{name|${name}}\n{badge|${waiting}}\n{name|\u00a0}` : name;
+    };
 
     const legend = {
       data: [] as string[],
@@ -508,15 +543,17 @@ export class TeamGraphComponent {
        * A SEAT WITH A QUESTION WAITING is ringed in the attention tone instead,
        * as its Team tab card is; it wins over working (a seat never thinks).
        */
-      const ring = this.waiting.has(n.name)
+      const waiting = this.waiting.get(n.name);
+      const ring = waiting
         ? { borderColor: attentionInk(), borderWidth: 3 }
         : n.thinking
           ? { borderColor: live, borderWidth: 3 }
           : undefined;
+      const base = waiting ? { ...n, waiting, label: waitingLabel() } : n;
       if (signal || !own) {
-        return ring ? { ...n, itemStyle: { ...(n.itemStyle || {}), ...ring } } : n;
+        return ring ? { ...base, itemStyle: { ...(n.itemStyle || {}), ...ring } } : base;
       }
-      return { ...n, itemStyle: { ...(n.itemStyle || {}), color: own, ...ring } };
+      return { ...base, itemStyle: { ...(n.itemStyle || {}), color: own, ...ring } };
     });
 
     const categories = this.categories || [];

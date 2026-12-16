@@ -356,10 +356,12 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   // ---------------------------------------------------------------------------
 
   /** A waiting seat's Answer button opens that seat's dialog, which lists
-   *  every question sent to it. */
+   *  every question sent to it, on this one. */
   onAnswer(key: RunKey): void {
     const run = this.graph.runs.get(key);
-    if (run) this.selection.openSeat(run.agent);
+    if (!run) return;
+    const { agent_id, name } = run.agent;
+    this.selection.openSeat({ agent_id, name, question: key });
   }
 
   onHumanRowHover(bubble: string | null): void {

@@ -578,10 +578,25 @@ describe('RunTreePanelComponent', () => {
     openCard(fixture, runKey('U1', M));
     el(fixture).querySelector<HTMLButtonElement>('.node-answer')!.click();
 
-    expect(selection.openSeat).toHaveBeenCalledOnceWith(SUPPORT);
+    expect(selection.openSeat).toHaveBeenCalledOnceWith({
+      agent_id: SUPPORT.agent_id,
+      name: SUPPORT.name,
+      question: runKey('S', SUPPORT.agent_id),
+    });
     fixture.componentInstance.onAnswer(runKey('nope', SUPPORT.agent_id));
     expect(selection.openSeat).toHaveBeenCalledTimes(1);
     expect(seatStatus(fixture)).toBe('waiting');
+  });
+
+  it('draws a seat on the human ground, as the Team card does; an agent keeps its own', () => {
+    log.appendAll(CASE_5_PREFIX);
+    const fixture = mount();
+    const card = openCard(fixture, runKey('U1', M));
+    const avatar = (key: string) =>
+      el(fixture).querySelector(`.tree-node[data-run-key="${key}"] .node-avatar`)!.classList;
+    expect(avatar(runKey('S', SUPPORT.agent_id))).toContain('human');
+    expect(avatar(runKey('U1', M))).not.toContain('human');
+    expect(card.querySelectorAll('.trace-avatar.human').length).toBe(1);
   });
 
   it('opening a card reveals a seat two levels down; its sibling branch stays folded', () => {

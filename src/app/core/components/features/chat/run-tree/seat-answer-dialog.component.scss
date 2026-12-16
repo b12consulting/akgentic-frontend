@@ -1,15 +1,60 @@
+/* Above the list, so it never scrolls away. The inset keeps the switch's
+   focus ring inside the dialog's content, which clipped it. */
 .seat-hide-answered {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  padding: 0.25rem 0.25rem 1.25rem;
   font-size: 0.85rem;
+}
+
+/* Reversed, so it opens on the latest question and stays there as one lands. */
+.seat-list {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+/* The question to answer: the attention ring the waiting seat wears elsewhere.
+   Inset, so the list's scroll edge cannot clip it. */
+.seat-focused .seat-question {
+  box-shadow: inset 0 0 0 2px var(--akg-attention-border);
 }
 
 .seat-entry + .seat-entry {
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px solid var(--akg-surface-border);
+}
+
+/* The asker's mark beside the question, as the transcript draws an agent's turn. */
+.seat-asker {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  .seat-question {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.seat-avatar {
+  flex: 0 0 auto;
+  width: var(--akg-avatar-size);
+  height: var(--akg-avatar-size);
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--akg-accent-fg);
+  color: var(--akg-accent-bright);
+  font-size: 11px;
+  font-weight: 600;
+
+  &.tinted {
+    color: var(--akg-agent-mark-fg);
+  }
 }
 
 .seat-question {
@@ -32,6 +77,10 @@
   line-height: 1.5;
 }
 
+.seat-hidden-count {
+  color: var(--akg-text-muted);
+}
+
 /* The question is not in the loaded log, or there is none yet: say so, quietly. */
 .seat-unknown-question,
 .seat-empty {
@@ -40,8 +89,14 @@
   color: var(--akg-text-muted);
 }
 
+/* The answer is your own turn: the transcript's bubble, on the right. */
 .seat-answer {
-  padding: 0 0.5rem;
+  width: fit-content;
+  max-width: 78%;
+  margin-left: auto;
+  padding: var(--akg-turn-padding);
+  border-radius: var(--akg-turn-radius);
+  background: var(--akg-user-bubble-bg);
 }
 
 .seat-draft {

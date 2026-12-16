@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChildren } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -8,9 +8,13 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { map } from 'rxjs';
 
 import { ContextService } from '../../../../platform/context/context.service';
 import { ApiService } from '../../../../platform/http/api.service';
+import { CategoryService } from '../../../../services/category.service';
+import { agentColours, NO_AGENT_COLOURS } from '../../../../services/process/selectors/agent-colour';
+import { GraphDataService } from '../../../../services/process/selectors/graph.selector';
 import {
   EMPTY_RUN_GRAPH,
   RunGraphService,
@@ -18,6 +22,7 @@ import {
   seatThread,
 } from '../../../../services/process/selectors/run-graph.selector';
 import { SelectionService } from '../../../../services/process/ui-state/selection.service';
+import { actorInitial } from '../../../../shared/util/util';
 
 /**
  * "Answer as @X": every question sent to the seat `SelectionService.seat$`
@@ -53,17 +58,40 @@ export class SeatAnswerDialogComponent {
     initialValue: EMPTY_RUN_GRAPH,
   });
 
+  private readonly categories = inject(CategoryService);
+
+  /** The asker's mark: the transcript's initial, in the agent's own colour. */
+  readonly initial = actorInitial;
+  readonly colours = toSignal(
+    inject(GraphDataService).nodes$.pipe(
+      map((nodes) => agentColours(nodes, this.categories.COLORS)),
+    ),
+    { initialValue: NO_AGENT_COLOURS },
+  );
+
   readonly seat = toSignal(this.selection.seat$, { initialValue: null });
-  readonly hideAnswered = signal(false);
-  readonly entries = computed(() => {
+  readonly hideAnswered = signal(true);
+  private readonly thread = computed(() => {
     const seat = this.seat();
-    const all = seat === null ? [] : seatThread(this.graph(), seat.agent_id);
-    return this.hideAnswered() ? all.filter((e) => e.status === 'waiting') : all;
+    return seat === null ? [] : seatThread(this.graph(), seat.agent_id);
   });
+  readonly entries = computed(() =>
+    this.hideAnswered() ? this.thread().filter((e) => e.status === 'waiting') : this.thread(),
+  );
+  readonly hiddenCount = computed(() => this.thread().length - this.entries().length);
+  /** The question picked with Answer in the run tree; none from the card or the graph. */
+  readonly focused = computed(() => this.seat()?.question);
+  private readonly draftAreas = viewChildren('draft', { read: ElementRef });
+
+  /** Once the dialog is up, the focused question's text box takes the cursor. */
+  focusAnswer(): void {
+    const area = this.draftAreas().find((a) => a.nativeElement.closest('.seat-focused'));
+    area?.nativeElement.focus();
+  }
 
   /** Drafts keyed by `messageId`. */
   drafts: Record<string, string> = {};
-  /** Ids in flight or posted: Send stays disabled until the answer lands. */
+  /** Ids in flight or posted: the text box and Send stay disabled until the answer lands. */
   readonly posted = new Set<string>();
 
   canSend(entry: SeatEntry): boolean {
@@ -91,7 +119,7 @@ export class SeatAnswerDialogComponent {
     if (visible) return;
     this.drafts = {};
     this.posted.clear();
-    this.hideAnswered.set(false);
+    this.hideAnswered.set(true);
     this.selection.closeSeat();
   }
 }

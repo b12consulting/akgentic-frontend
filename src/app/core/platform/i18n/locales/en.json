@@ -84,8 +84,8 @@
       "placeholder": "Message the team",
       "tokenLine": "{{in}} in · {{out}} out",
       "tokenLineTitle": "Tokens this team has sent and received",
-      "helperEnter": "Enter to send · Shift+Enter for a new line · agents may take a few seconds to reply",
-      "helperModifier": "Ctrl+Enter to send · Enter for a new line · agents may take a few seconds to reply",
+      "helperEnter": "Enter to send · Shift+Enter for a new line · Answers are AI-generated and may be incorrect",
+      "helperModifier": "Ctrl+Enter to send · Enter for a new line · Answers are AI-generated and may be incorrect",
       "send": "Send",
       "sendAsSelf": "You"
     },
@@ -172,6 +172,7 @@
         "send": "Send answer",
         "unknownQuestion": "The question is not in the loaded log.",
         "hideAnswered": "Hide answered",
+        "hiddenCount": "({{count}} hidden)",
         "answered": "Answered at {{time}}",
         "empty": "No questions yet."
       }

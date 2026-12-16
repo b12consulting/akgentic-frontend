@@ -54,6 +54,12 @@
     margin-left: -5px;
   }
 
+  /* A person, the entry point or a seat: the human ground, as the Team card. */
+  &.human {
+    background: var(--akg-avatar-human-bg);
+    color: var(--akg-avatar-human-fg);
+  }
+
   &.tinted {
     color: var(--akg-agent-mark-fg);
   }

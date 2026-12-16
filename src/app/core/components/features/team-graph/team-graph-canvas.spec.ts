@@ -163,7 +163,7 @@ describe('the hierarchy canvas', () => {
     expect(fill('@Manager')).not.toBe(human);
   });
 
-  it('rings a seat with a question waiting in the attention tone, and marks no label', async () => {
+  it('rings a seat with a question waiting in the attention tone, and counts it in its node', async () => {
     const zone = TestBed.inject(NgZone);
     await quiesce();
     const seat = {
@@ -199,6 +199,14 @@ describe('the hierarchy canvas', () => {
     expect(style(B.MANAGER.agent_id).borderColor).not.toBe(attention);
     const label = (graph().graphOptions as any).series[0].label.formatter;
     for (const d of option.series[0].data) expect(label({ data: d })).not.toContain('🙋');
+    const data = (name: string): any => option.series[0].data.find((d: any) => d.name === name);
+    expect(label({ data: data(seat.name) })).toContain('\n{badge|1}\n');
+    expect(data(seat.name).label).toEqual(
+      jasmine.objectContaining({ position: 'inside', align: 'center' }),
+    );
+    // Rich text on the series would re-anchor every plain name off its node.
+    expect((graph().graphOptions as any).series[0].label.rich).toBeUndefined();
+    expect(label({ data: data(B.MANAGER.agent_id) })).toBe('@Manager');
 
     // A node click hands the node itself to the selection.
     chart().trigger('click', { dataType: 'node', data: seat });

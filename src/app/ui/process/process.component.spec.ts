@@ -301,7 +301,7 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-inspector') as unknown as {
         badges?: Readonly<Record<string, number>>;
       };
-    expect(inspector().badges).toEqual({ team: 0 });
+    expect(inspector().badges).toEqual({ team: 0, hierarchy: 0 });
 
     log.appendAll([
       received('U1', MANAGER, 1),
@@ -310,12 +310,12 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
       processed('Q1', HUMAN_SUPPORT, 4),
     ]);
     fixture.detectChanges();
-    expect(inspector().badges).toEqual({ team: 1 });
+    expect(inspector().badges).toEqual({ team: 1, hierarchy: 1 });
 
     // The seat's reply lands on the log: the count drops.
     log.appendAll([sent('R1', HUMAN_SUPPORT, MANAGER, 'Q1', 5)]);
     fixture.detectChanges();
-    expect(inspector().badges).toEqual({ team: 0 });
+    expect(inspector().badges).toEqual({ team: 0, hierarchy: 0 });
   });
 
   /**

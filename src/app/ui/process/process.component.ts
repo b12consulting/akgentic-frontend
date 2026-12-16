@@ -209,8 +209,8 @@ export class ProcessComponent implements OnChanges, AfterViewInit, OnDestroy {
   private readonly runGraph = inject(RunGraphService);
 
   /**
-   * The counts drawn on the inspector's tabs: the Team tab carries the seat
-   * questions waiting for an answer. The SAME list the Team panel's cards
+   * The counts drawn on the inspector's tabs: the Team and Hierarchy tabs
+   * carry the seat questions waiting for an answer. The SAME list the Team panel's cards
    * count (`waitingSeatRuns`), so the badge and the cards cannot disagree, and
    * a seat's reply landing on the log drops it whichever surface sent it.
    */
@@ -218,7 +218,7 @@ export class ProcessComponent implements OnChanges, AfterViewInit, OnDestroy {
     this.runGraph.graph$.pipe(
       map((g) => waitingSeatRuns(g).length),
       distinctUntilChanged(),
-      map((team) => ({ team })),
+      map((waiting) => ({ team: waiting, hierarchy: waiting })),
     );
 
   /**

@@ -57,6 +57,8 @@
 }
 
 .inspector-tabs__tab {
+  /* The anchor the badge is positioned against. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   /* Only the selected tab has two children; on the other six this collapses to
@@ -128,18 +130,14 @@
   min-width: 0;
 }
 
-/* The icon's box: the anchor the badge is positioned against. */
-.inspector-tabs__icon {
-  position: relative;
-  display: inline-flex;
-}
-
 /*
- * A count on the icon — the Team tab's waiting seat questions.
+ * A count on the tab — the Team tab's waiting seat questions.
  *
- * ABSOLUTELY POSITIONED, so it costs the tab no width: the seven-tab budget
- * above is untouched by it. It overhangs the icon's top-right corner into the
- * tab's own padding, which is where a count reads as belonging to that glyph.
+ * On an icon-only tab it is ABSOLUTELY POSITIONED over the glyph's top-right
+ * corner, so it costs the tab no width and the seven-tab budget above holds.
+ * On the selected tab the caption fills the pill, so the count follows it
+ * inline (below): the tab's zero basis still keeps the row whole, and the
+ * caption ellipsises before the count shrinks.
  * The ATTENTION tone, not the accent: the accent means "an agent is working",
  * while a question waiting for you is a call to act — the tone the trace's
  * waiting dot, the Run tab's waiting pill and the seat card already wear.
@@ -148,8 +146,8 @@
  */
 .inspector-tabs__badge {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: 0;
+  right: 2px;
   box-sizing: border-box;
   min-width: 13px;
   height: 13px;
@@ -162,6 +160,11 @@
   line-height: 13px;
   text-align: center;
   pointer-events: none;
+}
+
+.inspector-tabs__tab--selected .inspector-tabs__badge {
+  position: static;
+  flex: none;
 }
 
 /* The name of the tab you are on. Ellipsised rather than wrapped: a two-line

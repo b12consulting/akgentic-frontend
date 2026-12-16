@@ -349,7 +349,9 @@
   font-style: italic;
 }
 
-.tree-human .node-avatar {
+/* A person, the entry point or a seat: the human ground, as the Team card. */
+.tree-human .node-avatar,
+.node-avatar.human {
   background: var(--akg-avatar-human-bg);
   color: var(--akg-avatar-human-fg);
 }

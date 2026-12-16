@@ -56,16 +56,14 @@
         TO the button's own `aria-label`, which is the single name this control
         announces. Left exposed, the selected tab would be read out twice.
       -->
-      <span class="inspector-tabs__icon">
-        <i [class]="option.icon" aria-hidden="true"></i>
-        @if (badge > 0) {
-          <span class="inspector-tabs__badge" aria-hidden="true">{{ badge }}</span>
-        }
-      </span>
+      <i [class]="option.icon" aria-hidden="true"></i>
       @if (option.value === mode) {
         <span class="inspector-tabs__caption" aria-hidden="true">{{
           option.labelKey | translate
         }}</span>
+      }
+      @if (badge > 0) {
+        <span class="inspector-tabs__badge" aria-hidden="true">{{ badge }}</span>
       }
     </button>
   }

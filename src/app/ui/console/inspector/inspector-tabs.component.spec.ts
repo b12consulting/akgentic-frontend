@@ -626,4 +626,28 @@ describe('InspectorTabsComponent — badges', () => {
 
     expect(badgeOf(team)).toBeNull();
   });
+
+  function teamTab(mode: string): HTMLElement {
+    render({ team: 1 });
+    fixture.componentRef.setInput('mode', mode);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '#inspector-tab-team',
+    )!;
+  }
+
+  function box(tab: HTMLElement, part: string): DOMRect {
+    return tab.querySelector(`.inspector-tabs__${part}`)!.getBoundingClientRect();
+  }
+
+  it('sits on the right of the icon-only tab', () => {
+    const tab = teamTab('member');
+    expect(tab.getBoundingClientRect().right - box(tab, 'badge').right).toBeCloseTo(2, 0);
+  });
+
+  it('follows the caption on the selected tab, inside the pill', () => {
+    const tab = teamTab('team');
+    expect(box(tab, 'badge').left).toBeGreaterThanOrEqual(box(tab, 'caption').right);
+    expect(box(tab, 'badge').right).toBeLessThanOrEqual(tab.getBoundingClientRect().right);
+  });
 });
