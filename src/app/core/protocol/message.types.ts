@@ -13,7 +13,13 @@ export interface ActorAddress {
   role: string;
   team_id?: string;
   squad_id: string;
-  user_message: boolean;
+  /**
+   * Whether this actor is a user proxy — a human seat, whatever its catalog
+   * role (`ActorAddressDict.is_user_proxy`). OPTIONAL: a log recorded before
+   * the flag existed omits it, and `isHuman` (`actor-kind.ts`) then falls
+   * back on the role. Read it only through `isHuman`.
+   */
+  is_user_proxy?: boolean;
 }
 
 /**

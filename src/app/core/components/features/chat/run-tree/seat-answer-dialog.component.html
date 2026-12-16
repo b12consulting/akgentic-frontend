@@ -2,52 +2,91 @@
   [header]="'chat.runTree.answerDialog.header' | translate: { agent: seat()?.name }"
   [modal]="true"
   [dismissableMask]="true"
-  [visible]="visible()"
+  [visible]="seat() !== null"
   (visibleChange)="onVisibleChange($event)"
+  [focusOnShow]="false"
+  (onShow)="focusAnswer()"
   [style]="{ width: '40rem' }"
-  [contentStyle]="{ 'max-height': '60vh', overflow: 'auto' }"
 >
-  @if (question(); as q) {
-    <div class="seat-question">
-      <div class="seat-asked">
-        {{
-          'chat.runTree.answerDialog.asked'
-            | translate: { agent: q.sender.name, time: (q.timestamp | date: 'HH:mm') }
-        }}
-      </div>
-      <div class="seat-question-content">
-        <markdown [data]="q.content ?? ''"></markdown>
-      </div>
+  <label class="seat-hide-answered">
+    <p-toggleswitch [(ngModel)]="hideAnswered" />
+    {{ 'chat.runTree.answerDialog.hideAnswered' | translate }}
+    @if (hiddenCount() > 0) {
+      <span class="seat-hidden-count">
+        {{ 'chat.runTree.answerDialog.hiddenCount' | translate: { count: hiddenCount() } }}
+      </span>
+    }
+  </label>
+  <div class="seat-list">
+    <div>
+      @for (entry of entries(); track entry.key) {
+        <div class="seat-entry" [class.seat-focused]="entry.key === focused()">
+          @if (entry.question; as q) {
+            @let colour = colours().of(q.sender.name);
+            <div class="seat-asker">
+              <span
+                class="seat-avatar"
+                [class.tinted]="colour !== null"
+                [style.background-color]="colour"
+                aria-hidden="true"
+                >{{ initial(q.sender.name) }}</span
+              >
+              <div class="seat-question">
+                <div class="seat-asked">
+                  {{
+                    'chat.runTree.answerDialog.asked'
+                      | translate: { agent: q.sender.name, time: (q.timestamp | date: 'HH:mm') }
+                  }}
+                </div>
+                <div class="seat-question-content">
+                  <markdown [data]="q.content ?? ''"></markdown>
+                </div>
+              </div>
+            </div>
+          } @else {
+            <div class="seat-question seat-unknown-question">
+              {{ 'chat.runTree.answerDialog.unknownQuestion' | translate }}
+            </div>
+          }
+          @if (entry.status === 'answered') {
+            <div class="seat-answer">
+              <div class="seat-asked">
+                {{
+                  'chat.runTree.answerDialog.answered'
+                    | translate: { time: (entry.answer?.timestamp | date: 'HH:mm') }
+                }}
+              </div>
+              <markdown [data]="entry.answer?.content ?? ''"></markdown>
+            </div>
+          } @else {
+            <textarea
+              #draft
+              pTextarea
+              class="seat-draft"
+              [autoResize]="true"
+              [(ngModel)]="drafts[entry.messageId]"
+              [disabled]="posted.has(entry.messageId)"
+              [placeholder]="'chat.runTree.answerDialog.placeholder' | translate"
+              (keydown.meta.enter)="send(entry)"
+              (keydown.control.enter)="send(entry)"
+            ></textarea>
+            <div class="seat-actions">
+              <p-button
+                styleClass="seat-send"
+                [label]="'chat.runTree.answerDialog.send' | translate"
+                size="small"
+                [disabled]="!canSend(entry)"
+                (onClick)="send(entry)"
+              />
+            </div>
+          }
+        </div>
+      } @empty {
+        <!-- Not when the filter hides some: an emptied filter is not "no questions". -->
+        @if (hiddenCount() === 0) {
+          <div class="seat-empty">{{ 'chat.runTree.answerDialog.empty' | translate }}</div>
+        }
+      }
     </div>
-  } @else {
-    <div class="seat-question seat-unknown-question">
-      {{ 'chat.runTree.answerDialog.unknownQuestion' | translate }}
-    </div>
-  }
-  <textarea
-    pTextarea
-    class="seat-draft"
-    [autoResize]="true"
-    [(ngModel)]="draft"
-    [placeholder]="'chat.runTree.answerDialog.placeholder' | translate"
-    (keydown.meta.enter)="onSend()"
-    (keydown.control.enter)="onSend()"
-  ></textarea>
-  <div class="seat-actions">
-    <p-button
-      styleClass="seat-cancel"
-      [label]="'chat.runTree.answerDialog.cancel' | translate"
-      severity="secondary"
-      [text]="true"
-      size="small"
-      (onClick)="close()"
-    />
-    <p-button
-      styleClass="seat-send"
-      [label]="'chat.runTree.answerDialog.send' | translate"
-      size="small"
-      [disabled]="!canSend"
-      (onClick)="onSend()"
-    />
   </div>
 </p-dialog>

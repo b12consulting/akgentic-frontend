@@ -38,7 +38,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -52,7 +51,8 @@ function makeNode(overrides: Partial<NodeInterface> = {}): NodeInterface {
     squadId: 'squad-1',
     symbol: 'circle',
     category: 0,
-    userMessage: true,
+    isUserProxy: false,
+    isEntryPoint: false,
     ...overrides,
   };
 }
@@ -220,7 +220,7 @@ describe('ProcessUserInputComponent', () => {
       nodesSubject.next([
         makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Manager' }),
         makeNode({ name: 'dev-1', actorName: '@Developer', role: 'Developer' }),
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
       ]);
 
       expect(component.dropdownAgents.length).toBe(2);
@@ -231,7 +231,7 @@ describe('ProcessUserInputComponent', () => {
     it('should populate mentionItems with same filter as dropdown', () => {
       nodesSubject.next([
         makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Manager' }),
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
       ]);
 
       expect(component.mentionItems.length).toBe(1);
@@ -446,11 +446,11 @@ describe('ProcessUserInputComponent', () => {
       expect(component.selectedSender).toBeNull();
     });
 
-    it('populates humanAgents with role === Human (Story 7-3)', () => {
+    it('populates humanAgents with every user-proxy node (Story 7-3)', () => {
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
         makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Worker' }),
       ]);
 
@@ -471,14 +471,14 @@ describe('ProcessUserInputComponent', () => {
       expect(component.humanAgentOptions[0].label).toBe('@Support');
     });
 
-    it('includes the entry-point @Human when role === Human (Story 7-3)', () => {
+    it('includes the entry-point @Human, a user proxy (Story 7-3)', () => {
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
 
       // Story 7-3 (AC #1, AC #2): the @Human entry point is a first-class
-      // selectable sender. The filter uses role === HUMAN_ROLE only.
+      // selectable sender. The filter reads the isUserProxy stamp only.
       expect(component.humanAgents.length).toBe(2);
       expect(component.humanAgents.map((n) => n.actorName)).toContain('@Human');
       expect(component.humanAgents.map((n) => n.actorName)).toContain('@Support');
@@ -489,7 +489,42 @@ describe('ProcessUserInputComponent', () => {
       expect(humanOpt!.label).toBe(makeAgentNameUserFriendly('@Human'));
     });
 
-    it('excludes nodes whose role !== Human', () => {
+    it('offers a custom-role seat in Send as; Send to drops only the entry point (Epic 66)', () => {
+      nodesSubject.next([
+        makeNode({
+          name: 'op-1',
+          actorName: '@Operator',
+          role: 'Operator',
+          isUserProxy: true,
+          isEntryPoint: true,
+        }),
+        makeNode({
+          name: 'hs-1',
+          actorName: '@HumanSupport',
+          role: 'HumanSupport',
+          isUserProxy: true,
+        }),
+        makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Manager' }),
+      ]);
+
+      // Send as: every user-proxy node, whatever its catalog role.
+      expect(component.humanAgentOptions.map((o) => o.value)).toEqual([
+        '@Operator',
+        '@HumanSupport',
+      ]);
+      // Send to / mentions: everybody but the node stamped the entry point —
+      // the seat is somebody the user can address.
+      expect(component.dropdownAgents.map((o) => o.value)).toEqual([
+        '@HumanSupport',
+        '@Manager',
+      ]);
+      expect(component.mentionItems.map((m) => m.actorName)).toEqual([
+        '@HumanSupport',
+        '@Manager',
+      ]);
+    });
+
+    it('excludes nodes that are not user proxies', () => {
       nodesSubject.next([
         makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Manager' }),
         makeNode({ name: 'dev-1', actorName: '@Developer', role: 'Worker' }),
@@ -514,8 +549,8 @@ describe('ProcessUserInputComponent', () => {
    */
   describe('showSendAs / showSendTo — the pills can be switched off', () => {
     const humans = () => [
-      makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
-      makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+      makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
+      makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Worker' }),
     ];
 
@@ -583,7 +618,7 @@ describe('ProcessUserInputComponent', () => {
       // Story 7-3: humans INCLUDE @Human, so one of them is nothing to choose
       // between — the entry point is already the sender.
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
       ]);
       fixture.detectChanges();
 
@@ -595,7 +630,7 @@ describe('ProcessUserInputComponent', () => {
       // The whole point of disabling rather than removing: the row's controls
       // must not move between deployments.
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
       ]);
       fixture.detectChanges();
       const soloShape = Array.from(
@@ -603,8 +638,8 @@ describe('ProcessUserInputComponent', () => {
       ).map((node) => (node as HTMLElement).className);
 
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
       fixture.detectChanges();
       const multiShape = Array.from(
@@ -616,8 +651,8 @@ describe('ProcessUserInputComponent', () => {
 
     it('becomes available at 2 humans INCLUDING @Human (Story 7-3)', () => {
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
       fixture.detectChanges();
 
@@ -631,8 +666,8 @@ describe('ProcessUserInputComponent', () => {
 
     it('picking an option sets selectedSender to the option value', () => {
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
       ]);
       fixture.detectChanges();
 
@@ -648,8 +683,8 @@ describe('ProcessUserInputComponent', () => {
     beforeEach(() => {
       // 2 non-entry-point humans so the dropdown would be visible
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
         makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Worker' }),
         makeNode({ name: 'dev-1', actorName: '@Developer', role: 'Worker' }),
       ]);
@@ -704,9 +739,9 @@ describe('ProcessUserInputComponent', () => {
     it('Priority 2 edge case: sender, no recipient, empty dropdownAgents -> no send, input preserved (AC #3)', async () => {
       // Emit a roster with 2 humans but NO worker agents in the Send-to dropdown.
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
       ]);
       // Force the edge case by emptying dropdownAgents directly:
       component.dropdownAgents = [];
@@ -799,16 +834,16 @@ describe('ProcessUserInputComponent', () => {
   describe('"Send as" dynamic state (Story 7-2)', () => {
     it('clears selectedSender when the selected sender is fired (AC #7)', () => {
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
-        makeNode({ name: 'thi-1', actorName: '@Third', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'thi-1', actorName: '@Third', role: 'Human', isUserProxy: true }),
       ]);
       component.selectedSender = '@Support';
 
       // Fire @Support by emitting a roster without it (count stays >= 2).
       nodesSubject.next([
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
-        makeNode({ name: 'thi-1', actorName: '@Third', role: 'Human' }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'thi-1', actorName: '@Third', role: 'Human', isUserProxy: true }),
       ]);
 
       expect(component.selectedSender).toBeNull();
@@ -817,14 +852,14 @@ describe('ProcessUserInputComponent', () => {
 
     it('clears selectedSender when human count drops below 2 (AC #8)', () => {
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
       ]);
       component.selectedSender = '@Support';
 
       // Drop to 1 non-entry-point human.
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
 
       expect(component.selectedSender).toBeNull();
@@ -833,16 +868,16 @@ describe('ProcessUserInputComponent', () => {
 
     it('preserves selectedSender when the selection still exists and count >= 2', () => {
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
-        makeNode({ name: 'thi-1', actorName: '@Third', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'thi-1', actorName: '@Third', role: 'Human', isUserProxy: true }),
       ]);
       component.selectedSender = '@Support';
 
       // Fire an unrelated human -> @Support stays selected.
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
       ]);
 
       expect(component.selectedSender).toBe('@Support');
@@ -850,21 +885,21 @@ describe('ProcessUserInputComponent', () => {
 
     it('does not resurrect a cleared selectedSender when count recovers', () => {
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
       ]);
       component.selectedSender = '@Support';
 
       // Drop below 2 -> selection cleared.
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
       expect(component.selectedSender).toBeNull();
 
       // Recover to 2 humans -> selection STAYS null (user must repick).
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
       ]);
       expect(component.selectedSender).toBeNull();
     });
@@ -872,16 +907,16 @@ describe('ProcessUserInputComponent', () => {
     it('clears selectedSender === "@Human" when @Human disappears from the roster (Story 7-3)', () => {
       // Initial: @Human + @Support both present, selectedSender = @Human
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
       component.selectedSender = '@Human';
 
       // Defensive case: @Human somehow removed (leaving only non-entry humans).
       // The clear-on-fire predicate fires because @Human is no longer in humanAgents.
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
       ]);
 
       expect(component.selectedSender).toBeNull();
@@ -892,8 +927,8 @@ describe('ProcessUserInputComponent', () => {
   describe('"Send as" layout and panel positioning (Story 7-3)', () => {
     beforeEach(() => {
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
       ]);
       fixture.detectChanges();
     });
@@ -1067,7 +1102,7 @@ describe('ProcessUserInputComponent', () => {
 
     it('AC-3: with zero recipients, defaults to the supervisor (child of @Human entry point)', () => {
       nodesSubject.next([
-        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human' }),
+        makeNode({ name: 'human-1', actorName: '@Human', role: 'Human', isUserProxy: true, isEntryPoint: true }),
         makeNode({
           name: 'mgr-1',
           actorName: '@Manager',
@@ -1910,8 +1945,8 @@ describe('ProcessUserInputComponent', () => {
       // Pin the send-origin key so assertions are deterministic.
       spyOn<any>(component, 'nextJustSentKey').and.returnValue('1700000000000');
       nodesSubject.next([
-        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human' }),
-        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human' }),
+        makeNode({ name: 'sup-1', actorName: '@Support', role: 'Human', isUserProxy: true }),
+        makeNode({ name: 'ops-1', actorName: '@Operator', role: 'Human', isUserProxy: true }),
         makeNode({ name: 'mgr-1', actorName: '@Manager', role: 'Worker' }),
         makeNode({ name: 'dev-1', actorName: '@Developer', role: 'Worker' }),
       ]);

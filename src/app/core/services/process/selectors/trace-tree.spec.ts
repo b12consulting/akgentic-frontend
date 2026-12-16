@@ -62,7 +62,7 @@ function shape(child: TraceTreeChild, depth = 0): string[] {
 }
 
 function tree(log: AkgenticMessage[], root: RunKey = ROOT): TraceRunNode {
-  const t = buildTraceTree(runGraphFold(log), root);
+  const t = buildTraceTree(runGraphFold(log, '@Human'), root);
   if (t === null) throw new Error('no tree');
   return t;
 }
@@ -146,7 +146,7 @@ describe('buildTraceTree', () => {
       '@Manager done',
       '  @Human from @Manager',
     ]);
-    expect(buildTraceTree(runGraphFold(CASE_4), k('Q', HUMAN))).toBeNull();
+    expect(buildTraceTree(runGraphFold(CASE_4, '@Human'), k('Q', HUMAN))).toBeNull();
   });
 
   it('case 5, prefix: depth, a waiting seat, and a failed tool on a done run', () => {
@@ -249,7 +249,7 @@ describe('buildTraceTree', () => {
   });
 
   it('is null for an unknown root', () => {
-    expect(buildTraceTree(runGraphFold(CASE_2), 'nope')).toBeNull();
+    expect(buildTraceTree(runGraphFold(CASE_2, '@Human'), 'nope')).toBeNull();
   });
 
   it('carries the trigger, and none on a mid-conversation replay', () => {
@@ -291,7 +291,7 @@ describe('buildTraceTree', () => {
 });
 
 describe('trace-tree helpers', () => {
-  const g5 = runGraphFold(CASE_5_PREFIX);
+  const g5 = runGraphFold(CASE_5_PREFIX, '@Human');
 
   it('toolChips groups by name and splits failures', () => {
     const r = run(
@@ -301,7 +301,7 @@ describe('trace-tree helpers', () => {
         toolCall('b', 'web_search', MANAGER, 'U1', 3),
         toolCall('c', 'read', MANAGER, 'U1', 4),
         toolReturn('c', 'read', MANAGER, 'U1', 5, false),
-      ]),
+      ], '@Human'),
       k('U1', MANAGER),
     );
     expect(toolChips(r)).toEqual([
@@ -311,18 +311,18 @@ describe('trace-tree helpers', () => {
   });
 
   it('tookInCount counts absorbed steps', () => {
-    expect(tookInCount(run(runGraphFold(CASE_6), ROOT))).toBe(1);
+    expect(tookInCount(run(runGraphFold(CASE_6, '@Human'), ROOT))).toBe(1);
     expect(tookInCount(run(g5, ROOT))).toBe(0);
   });
 
   it('liveTool names the last step when it is a tool, only while running', () => {
     const log = [received('U1', MANAGER, 1), toolCall('a', 'search', MANAGER, 'U1', 2)];
-    expect(liveTool(run(runGraphFold(log), ROOT))).toBe('search');
+    expect(liveTool(run(runGraphFold(log, '@Human'), ROOT))).toBe('search');
     const after = [...log, sent('D', MANAGER, EXPERT, 'U1', 3)];
-    expect(liveTool(run(runGraphFold(after), ROOT))).toBeNull();
-    expect(liveTool(run(runGraphFold([received('U1', MANAGER, 1)]), ROOT))).toBeNull();
+    expect(liveTool(run(runGraphFold(after, '@Human'), ROOT))).toBeNull();
+    expect(liveTool(run(runGraphFold([received('U1', MANAGER, 1)], '@Human'), ROOT))).toBeNull();
     const done = [...log, processed('U1', MANAGER, 3)];
-    expect(liveTool(run(runGraphFold(done), ROOT))).toBeNull();
+    expect(liveTool(run(runGraphFold(done, '@Human'), ROOT))).toBeNull();
   });
 
   it('excerpt collapses whitespace and cuts at 140 characters', () => {
@@ -334,36 +334,36 @@ describe('trace-tree helpers', () => {
   });
 
   it('answeredAfter is the first send less the start, or null', () => {
-    const g = runGraphFold(CASE_5);
+    const g = runGraphFold(CASE_5, '@Human');
     expect(answeredAfter(run(g, k('S', SUPPORT)))).toBe(23_000);
     expect(answeredAfter(run(g5, k('S', SUPPORT)))).toBeNull();
   });
 
   it('waitingSeats lists the trace\'s unanswered seats, in start order', () => {
     expect(waitingSeats(g5, ROOT).map((r) => r.key)).toEqual([k('S', SUPPORT)]);
-    expect(waitingSeats(runGraphFold(CASE_5), ROOT)).toEqual([]);
+    expect(waitingSeats(runGraphFold(CASE_5, '@Human'), ROOT)).toEqual([]);
     expect(waitingSeats(g5, 'nope')).toEqual([]);
   });
 
   it('seatRevealKeys: the seat\'s ancestors up to the root, the seat excluded', () => {
     expect(seatRevealKeys(g5, ROOT)).toEqual([ROOT]);
-    expect(seatRevealKeys(runGraphFold(CASE_5_VARIANT), ROOT)).toEqual([k('D1', EXPERT), ROOT]);
-    expect(seatRevealKeys(runGraphFold(CASE_5), ROOT)).toEqual([]);
+    expect(seatRevealKeys(runGraphFold(CASE_5_VARIANT, '@Human'), ROOT)).toEqual([k('D1', EXPERT), ROOT]);
+    expect(seatRevealKeys(runGraphFold(CASE_5, '@Human'), ROOT)).toEqual([]);
   });
 });
 
 describe('the waiting header (AC 6)', () => {
   it('case 5 prefix reads "Waiting for @Support"; the answer flips it off waiting', () => {
-    const before = traceSummary(runGraphFold(CASE_5_PREFIX), ROOT);
+    const before = traceSummary(runGraphFold(CASE_5_PREFIX, '@Human'), ROOT);
     expect(before?.title).toBe('waiting');
     expect(before?.waitingOn).toEqual(SUPPORT);
-    const after = traceSummary(runGraphFold(CASE_5), ROOT);
+    const after = traceSummary(runGraphFold(CASE_5, '@Human'), ROOT);
     expect(after?.title).not.toBe('waiting');
     expect(after?.waitingOn).toBeNull();
   });
 
   it('a seat two levels below the root drives it too', () => {
-    const s = traceSummary(runGraphFold(CASE_5_VARIANT), ROOT);
+    const s = traceSummary(runGraphFold(CASE_5_VARIANT, '@Human'), ROOT);
     expect(s?.title).toBe('waiting');
     expect(s?.waitingOn).toEqual(SUPPORT);
   });

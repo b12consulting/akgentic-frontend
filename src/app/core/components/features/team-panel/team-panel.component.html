@@ -1,9 +1,10 @@
 <!--
   Three sections, one column: the person, the team, the meter.
 
-  The human card is deliberately NOT part of the member loop. It is the only row
-  that is not an agent, it is always first, and it carries a different sub-line —
-  folding it into the list would mean a card that has to ask what it is.
+  The human card is deliberately NOT part of the member loop. It is the person
+  speaking for the team (a seat is a member), it is always first, and it carries
+  a different sub-line — folding it into the list would mean a card that has to
+  ask what it is.
 -->
 @if (view$ | async; as view) {
   @if (view.human === null && view.members.length === 0) {
@@ -23,7 +24,9 @@
             view.human.initial
           }}</span>
           <span class="human-body">
-            <span class="human-name">{{ "inspector.human" | translate }}</span>
+            <!-- The entry point's own name: a team whose entry point is not
+                 @Human shows the name it has. -->
+            <span class="human-name">{{ view.human.label }}</span>
             <span class="human-sub">{{
               "inspector.humanSub" | translate: { team: view.humanTeam }
             }}</span>
@@ -34,12 +37,15 @@
       }
 
       <!--
-        A member card opens that agent in the Member tab. `selected` is
-        re-emitted for the host to route; the human card above is not a
-        control, because the Member tab lists agents only.
+        Every member card reports its id; `selected` is re-emitted for the
+        host to route: an agent opens in the Member tab, a seat opens its
+        questions. The human card above is not a control.
       -->
       @for (member of view.members; track member.id) {
-        <app-member-card [member]="member" (selected)="memberSelected.emit($event)" />
+        <app-member-card
+          [member]="member"
+          (selected)="memberSelected.emit($event)"
+        />
       }
 
       <app-tool-chips [tools]="view.tools" />

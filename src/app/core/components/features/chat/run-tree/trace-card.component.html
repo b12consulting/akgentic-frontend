@@ -33,6 +33,7 @@
           class="trace-avatar"
           [style.background-color]="colourOf(agent)"
           [class.tinted]="colourOf(agent) !== null"
+          [class.human]="isHuman(agent)"
           >{{ initialOf(agent) }}</span
         >
       }

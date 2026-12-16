@@ -7,13 +7,24 @@ import {
   Output,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { distinctUntilChanged, map, Observable, shareReplay } from 'rxjs';
+import {
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  Observable,
+  shareReplay,
+} from 'rxjs';
 
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
+import {
+  RunGraphService,
+  waitingSeatRuns,
+} from '../../../services/process/selectors/run-graph.selector';
 import {
   buildInspectorTeam,
   inspectorTeamsEqual,
   InspectorTeamView,
+  waitingBySeat,
 } from '../../../services/console/inspector/team-panel/team-members.selector';
 import { EmptyStateComponent } from '../../primitives/empty-state/empty-state.component';
 import { MemberCardComponent } from './member-card/member-card.component';
@@ -42,6 +53,12 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
  * agents SPLICED OUT (`applyStopMessage`), which is exactly the question this
  * panel answers. `agentsById$` deliberately keeps stopped agents resolvable so
  * old messages still render a name — that is a historical lookup, not a roster.
+ *
+ * A HUMAN SEAT's waiting questions come from the run graph: `waitingSeatRuns`,
+ * counted per seat, the same list the Team tab's badge counts. A seat card
+ * reports its id like any other; the host opens the seat's questions.
+ * `RunGraphService` is BARE-injected for the same reason `GraphDataService` is:
+ * it is process-scoped, and a re-provided one would be permanently empty.
  */
 @Component({
   selector: 'app-team-panel',
@@ -61,6 +78,7 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
 })
 export class TeamPanelComponent {
   private readonly graph = inject(GraphDataService);
+  private readonly runGraph = inject(RunGraphService);
 
   /**
    * A member card was activated, by agent_id.
@@ -86,11 +104,15 @@ export class TeamPanelComponent {
    * other surface performs — the two would agree until the day one of them
    * changed, which is the failure this shared function exists to prevent.
    */
-  readonly view$: Observable<InspectorTeamView> = this.graph.nodes$.pipe(
-    map((nodes) =>
+  readonly view$: Observable<InspectorTeamView> = combineLatest([
+    this.graph.nodes$,
+    this.runGraph.graph$,
+  ]).pipe(
+    map(([nodes, runGraph]) =>
       buildInspectorTeam(
         nodes,
         agentColours(nodes, this.categoryService.COLORS),
+        waitingBySeat(waitingSeatRuns(runGraph)),
       ),
     ),
     distinctUntilChanged(inspectorTeamsEqual),

@@ -10,10 +10,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { MarkdownModule } from 'ngx-markdown';
 import { ConfigService } from '../../../../platform/config/config.service';
-import {
-  ChatMessage,
-  ENTRY_POINT_NAME,
-} from '../../../../services/process/selectors/chat-message.model';
+import { ChatMessage } from '../../../../services/process/selectors/chat-message.model';
 import { isRateable } from '../../../../services/process/selectors/rateable';
 import {
   AgentColours,
@@ -128,8 +125,10 @@ export class ChatMessageComponent {
     const msg = this.message();
     if (msg.rule !== 1) return null;
 
+    // `to_entry_point` is the chat fold's stamp, against the team's entry
+    // point; no name is compared here.
     const recipient = msg.recipient?.name;
-    if (!recipient || recipient === ENTRY_POINT_NAME) return null;
+    if (!recipient || msg.to_entry_point) return null;
 
     // NO ROSTER YET IS NOT "NOT THE DEFAULT". Until the graph arrives there is
     // nothing to compare against, and treating unknown as different would

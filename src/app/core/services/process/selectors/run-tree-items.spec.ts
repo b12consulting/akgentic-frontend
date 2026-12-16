@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { AkgenticMessage } from '../../../protocol/message.types';
 import {
@@ -38,13 +38,14 @@ import {
   trackRunTreeItem,
   traceItemsFor,
 } from './run-tree-items';
+import { ENTRY_NAME } from './entry-name';
 
 // ---------------------------------------------------------------------------
 // Helpers: fold one log through BOTH folds, as production does.
 // ---------------------------------------------------------------------------
 
 function fold(log: AkgenticMessage[]): { messages: ChatMessage[]; graph: RunGraph } {
-  return { messages: chatFold(log).messages, graph: runGraphFold(log) };
+  return { messages: chatFold(log, '@Human').messages, graph: runGraphFold(log, '@Human') };
 }
 
 function view(log: AkgenticMessage[]): RunTreeView {
@@ -84,7 +85,7 @@ function notesOf(v: RunTreeView, innerId: string): MessageNotes {
 }
 
 function chat(log: AkgenticMessage[], innerId: string): ChatMessage {
-  const m = chatFold(log).messages.find((c) => c.message_id === innerId);
+  const m = chatFold(log, '@Human').messages.find((c) => c.message_id === innerId);
   if (m === undefined) throw new Error(`no chat message ${innerId}`);
   return m;
 }
@@ -560,7 +561,7 @@ describe('RunTreeService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [MessageLogService, ChatService, RunGraphService, RunTreeService],
+      providers: [{ provide: ENTRY_NAME, useValue: of('@Human') }, MessageLogService, ChatService, RunGraphService, RunTreeService],
     });
     log = TestBed.inject(MessageLogService);
     service = TestBed.inject(RunTreeService);
@@ -615,10 +616,11 @@ describe('RunTreeService', () => {
  *  here so their subscription is observable. */
 describe('RunTreeService — ref-counted', () => {
   it('stops running buildRunTreeView after the last unsubscribe', () => {
-    const chat$ = new BehaviorSubject(chatFold([]));
-    const graph$ = new BehaviorSubject(runGraphFold([]));
+    const chat$ = new BehaviorSubject(chatFold([], '@Human'));
+    const graph$ = new BehaviorSubject(runGraphFold([], '@Human'));
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         RunTreeService,
         { provide: ChatService, useValue: { chat$ } },
         { provide: RunGraphService, useValue: { graph$ } },

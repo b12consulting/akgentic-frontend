@@ -10,7 +10,10 @@ import {
 } from '../../../../testing/i18n-testing';
 import { InspectorSide } from '../pane-layout';
 import { InspectorComponent } from './inspector.component';
-import { VisualizationOption } from './inspector-tabs.component';
+import {
+  InspectorTabsComponent,
+  VisualizationOption,
+} from './inspector-tabs.component';
 
 /**
  * The inspector is only ever used as a projector, so it is exercised as one:
@@ -25,6 +28,7 @@ import { VisualizationOption } from './inspector-tabs.component';
       [options]="options"
       [mode]="mode"
       [side]="side"
+      [badges]="badges"
       (modeChange)="seen.push($event)"
       (swapSides)="swaps = swaps + 1"
     >
@@ -39,6 +43,7 @@ class HostComponent {
   ];
   mode = 'team';
   side: InspectorSide = 'right';
+  badges: Readonly<Record<string, number>> = {};
   seen: string[] = [];
   swaps = 0;
 }
@@ -122,6 +127,19 @@ describe('InspectorComponent', () => {
 
     const projected = inspectorEl().querySelector('.projected-panel');
     expect(projected?.textContent).toBe('panel body');
+  });
+
+  /** The strip is mounted HERE, so the host's badges travel through. */
+  it('forwards the badges to the tab strip unchanged', () => {
+    host.badges = { team: 3 };
+    render();
+
+    const strip = fixture.debugElement.query(By.directive(InspectorTabsComponent))
+      .componentInstance as InspectorTabsComponent;
+    expect(strip.badges).toEqual({ team: 3 });
+    expect(
+      inspectorEl().querySelector('#inspector-tab-team .inspector-tabs__badge')?.textContent?.trim(),
+    ).toBe('3');
   });
 
   /**

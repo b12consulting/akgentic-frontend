@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { map, Observable, shareReplay, Subject } from 'rxjs';
+import { combineLatest, map, Observable, shareReplay, Subject } from 'rxjs';
 
 import {
   buildClearMarker,
@@ -18,6 +18,7 @@ import {
   SentMessage,
 } from '../../../protocol/message.types';
 import { MessageLogService } from '../event/message-log.service';
+import { ENTRY_NAME } from './entry-name';
 
 const ACTOR_SYSTEM_ROLE = 'ActorSystem';
 
@@ -41,18 +42,22 @@ export const EMPTY_CHAT: ChatState = { messages: [] };
  * Convert a `SentMessage` envelope into a displayable `ChatMessage` — or
  * return `null` for messages that should not appear in the chat.
  */
-function messageFromSent(msg: SentMessage): ChatMessage | null {
+function messageFromSent(msg: SentMessage, entryName: string): ChatMessage | null {
   // ADR-011 Decision 3: the welcome announcement carries an `ActorSystem`
   // transport sender but must reach the chat — admit it via the structural
   // exception.
   if (msg.sender.role === ACTOR_SYSTEM_ROLE && !isWelcomeAnnouncement(msg))
     return null;
   if (msg.message.content == null || msg.message.content === '') return null;
-  return classifyMessage(msg);
+  return classifyMessage(msg, entryName);
 }
 
-function applyMessageFromSent(state: ChatState, msg: SentMessage): ChatState {
-  const chatMsg = messageFromSent(msg);
+function applyMessageFromSent(
+  state: ChatState,
+  msg: SentMessage,
+  entryName: string,
+): ChatState {
+  const chatMsg = messageFromSent(msg, entryName);
   if (chatMsg === null) return state;
   return { ...state, messages: [...state.messages, chatMsg] };
 }
@@ -64,10 +69,15 @@ function applyMarker(state: ChatState, marker: ChatMessage): ChatState {
 }
 
 /** Pure per-message transition (Task 3.4). Returns `state` unchanged for
- *  unhandled discriminants (FR11 passthrough — AC6). */
-export function chatStep(state: ChatState, msg: AkgenticMessage): ChatState {
+ *  unhandled discriminants (FR11 passthrough — AC6). `entryName` is the
+ *  team's entry point, which `classifyRule` classifies against. */
+export function chatStep(
+  state: ChatState,
+  msg: AkgenticMessage,
+  entryName: string,
+): ChatState {
   if (!msg?.__model__) return state;
-  if (isSentMessage(msg)) return applyMessageFromSent(state, msg);
+  if (isSentMessage(msg)) return applyMessageFromSent(state, msg, entryName);
   if (isEventMessage(msg)) {
     const inner = (msg as EventMessage).event;
     // Epic 29 / ADR-010: fold context-management events into synthetic markers,
@@ -86,9 +96,13 @@ export function chatStep(state: ChatState, msg: AkgenticMessage): ChatState {
  * Pure fold over the full log (Task 3.5). `chatFold` is fully pure per
  * Task 3.6 purity assessment: no timers, no `Date.now()`, no DOM, no
  * out-of-order retroactive corrections.
+ *
+ * `entryName` is REQUIRED, with no default: a default would put the fallback
+ * constant outside `entryPointName`, and a caller that forgot it would
+ * silently classify every non-`@Human` entry point as an agent.
  */
-export function chatFold(log: AkgenticMessage[]): ChatState {
-  return log.reduce(chatStep, EMPTY_CHAT);
+export function chatFold(log: AkgenticMessage[], entryName: string): ChatState {
+  return log.reduce((s, m) => chatStep(s, m, entryName), EMPTY_CHAT);
 }
 
 /**
@@ -106,8 +120,18 @@ export function chatFold(log: AkgenticMessage[]): ChatState {
 export class ChatService {
   private readonly log: MessageLogService = inject(MessageLogService);
 
-  readonly chat$: Observable<ChatState> = this.log.log$.pipe(
-    map(chatFold),
+  /**
+   * Composed EXACTLY as `RunGraphService.graph$` and `GraphDataService.graph$`
+   * are — `combineLatest([log$, entryName$])`, no `startWith` — because
+   * `RunTreeService` `zip`s `chat$` with the run graph: an entry-name change
+   * must make both emit once, or the zip pairs one log's chat with another's
+   * graph.
+   */
+  readonly chat$: Observable<ChatState> = combineLatest([
+    this.log.log$,
+    inject(ENTRY_NAME),
+  ]).pipe(
+    map(([log, entryName]) => chatFold(log, entryName)),
     shareReplay(1),
   );
 

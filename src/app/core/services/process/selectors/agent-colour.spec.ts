@@ -35,7 +35,8 @@ describe('agentColours', () => {
   it('withholds a colour from the human', () => {
     // The person keeps `--akg-avatar-human-bg` — the palette's one warm tone,
     // which is what carries the human/agent distinction.
-    const colours = agentColours([node('@Human', 'Human')], RAMP);
+    // A human is the graph fold's `isUserProxy` stamp, not the role.
+    const colours = agentColours([{ ...node('@Human', 'Human'), isUserProxy: true }], RAMP);
     expect(colours.of('@Human')).toBeNull();
   });
 

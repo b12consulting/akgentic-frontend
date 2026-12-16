@@ -14,6 +14,9 @@
  * not in the creation dialog that duplicated its list.
  */
 
+import type { TeamContext } from '../../../platform/context/team.interface';
+import type { ActorAddress } from '../../../protocol/message.types';
+
 /**
  * The shape these predicates need of a graph node.
  *
@@ -25,6 +28,10 @@
 export interface ActorNode {
   actorName: string;
   role: string;
+  /** Stamped by the graph fold from `isHuman`. Absent reads as false. */
+  isUserProxy?: boolean;
+  /** Stamped by the graph fold: the team's entry point. Absent reads as false. */
+  isEntryPoint?: boolean;
 }
 
 /**
@@ -79,14 +86,68 @@ export function isToolNode(node: Pick<ActorNode, 'actorName'>): boolean {
 }
 
 /**
- * `true` for the human-proxy node — the person, not an agent.
+ * The entry point's name when the server does not say — an older server,
+ * a team record from before `TeamResponse.entry_point`.
  *
- * Keyed on `role`, not on the actor name, because that is what the graph
- * builder writes (it picks the node's very symbol from the same comparison) and
- * role is a protocol field rather than a display string.
+ * Read ONLY inside `entryPointName`. Every other surface asks a fold stamp
+ * (`Run.seat`, `NodeInterface.isEntryPoint`) or the process-scoped
+ * `ENTRY_NAME` stream; `chat-message.model.ts` re-exports it so its existing
+ * importers are undisturbed.
  */
-export function isHumanNode(node: Pick<ActorNode, 'role'>): boolean {
-  return node.role === HUMAN_ROLE;
+export const ENTRY_POINT_NAME = '@Human';
+
+/** What the human rules need of an address. */
+type AddressLike = Pick<ActorAddress, 'is_user_proxy' | 'role' | 'name'>;
+
+/**
+ * Whether an address is a HUMAN — a user proxy, whatever its catalog role.
+ *
+ * The flag decides; the role is the fallback for a log recorded before the
+ * flag existed. `??`, NEVER `||`: `is_user_proxy: false` is a real answer, and
+ * an agent that happens to carry `role: 'Human'` with the flag off is not a
+ * person.
+ */
+export function isHuman(a: Pick<AddressLike, 'is_user_proxy' | 'role'>): boolean {
+  return a.is_user_proxy ?? a.role === HUMAN_ROLE; // role: logs recorded before the flag
+}
+
+/**
+ * Whether an address is a human SEAT — a human that is not the entry point.
+ *
+ * "The entry point" for an address is `isHuman(a) && !isSeat(a, entryName)`;
+ * there is deliberately no fourth helper.
+ */
+export function isSeat(a: AddressLike, entryName: string): boolean {
+  return isHuman(a) && a.name !== entryName;
+}
+
+/**
+ * The team's entry-point name: what the server says, or `ENTRY_POINT_NAME`
+ * when it says nothing (no team yet, an older server, an explicit `null`).
+ * THE ONE FALLBACK.
+ */
+export function entryPointName(team: Pick<TeamContext, 'entry_point'> | null): string {
+  return team?.entry_point?.name ?? ENTRY_POINT_NAME; // older server
+}
+
+/**
+ * `true` for a user-proxy node — a human seat or the entry point, not an agent.
+ *
+ * Reads the graph fold's STAMP, never the role: the fold classified the
+ * node's sender with `isHuman` when it built it, so a seat with a custom
+ * catalog role (`HumanSupport`) answers `true` here and an agent that merely
+ * carries `role: 'Human'` with the flag off answers `false`.
+ */
+export function isHumanNode(node: Pick<ActorNode, 'isUserProxy'>): boolean {
+  return node.isUserProxy === true;
+}
+
+/**
+ * `true` for a human SEAT node — a user proxy that is not the entry point.
+ * Reads the two stamps the graph fold wrote.
+ */
+export function isSeatNode(node: Pick<ActorNode, 'isUserProxy' | 'isEntryPoint'>): boolean {
+  return node.isUserProxy === true && node.isEntryPoint !== true;
 }
 
 /**
@@ -100,7 +161,7 @@ export function isHumanNode(node: Pick<ActorNode, 'role'>): boolean {
  * human, offering the person reading it their own transcript.
  */
 export function isAddressableAgent(
-  node: Pick<ActorNode, 'actorName' | 'role'>,
+  node: Pick<ActorNode, 'actorName' | 'isUserProxy'>,
 ): boolean {
   return !isToolNode(node) && !isHumanNode(node);
 }
@@ -124,7 +185,7 @@ export function toolLabel(node: Pick<ActorNode, 'actorName'>): string {
  *
  * The composer's "Send to" field is optional: leave it empty and the message
  * routes to the team's entry supervisor — the agent whose parent is the
- * `@Human` node — falling back to the first agent when that link is absent.
+ * entry-point node — falling back to the first agent when that link is absent.
  *
  * SHARED, because two surfaces now ask it and they must not disagree. The
  * composer asks in order to route; the transcript asks in order to decide
@@ -135,17 +196,24 @@ export function toolLabel(node: Pick<ActorNode, 'actorName'>): string {
  * deliberate ones, which is precisely backwards.
  *
  * Returns the ACTOR NAME (`@Manager`), the same key the composer routes on.
+ *
+ * The entry node is the one the graph fold STAMPED `isEntryPoint` — no name is
+ * compared here, so a team whose entry point is not `@Human` routes the same.
  */
 export function defaultRecipientName(
-  nodes: readonly { actorName: string; name: string; parentId?: string }[],
-  entryPointName: string,
+  nodes: readonly {
+    actorName: string;
+    name: string;
+    parentId?: string;
+    isEntryPoint?: boolean;
+  }[],
 ): string | null {
   const candidates = nodes.filter(
-    (n) => n.actorName.startsWith('@') && n.actorName !== entryPointName,
+    (n) => n.actorName.startsWith('@') && n.isEntryPoint !== true,
   );
   if (candidates.length === 0) return null;
 
-  const entry = nodes.find((n) => n.actorName === entryPointName);
+  const entry = nodes.find((n) => n.isEntryPoint === true);
   const child = entry
     ? candidates.find((n) => n.parentId === entry.name)
     : undefined;

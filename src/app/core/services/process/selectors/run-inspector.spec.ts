@@ -41,7 +41,7 @@ const S = SUPPORT.agent_id;
 const H = HUMAN.agent_id;
 
 function graphOf(log: AkgenticMessage[]): RunGraph {
-  return runGraphFold(log);
+  return runGraphFold(log, '@Human');
 }
 
 describe('displayedRun', () => {

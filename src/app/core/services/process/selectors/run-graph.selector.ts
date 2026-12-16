@@ -1,8 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { map, Observable, shareReplay } from 'rxjs';
+import { combineLatest, map, Observable, shareReplay } from 'rxjs';
 
-import { HUMAN_ROLE } from './actor-kind';
-import { buildPreview, ENTRY_POINT_NAME } from './chat-message.model';
+import { isHuman, isSeat } from './actor-kind';
+import { buildPreview } from './chat-message.model';
+import { ENTRY_NAME } from './entry-name';
 import {
   ActorAddress,
   AkgenticMessage,
@@ -67,7 +68,16 @@ export type RunStep =
       success: boolean | null;
     }
   | { kind: 'absorbed'; at: Date; message_id: string }
-  | { kind: 'sent'; at: Date; message_id: string; recipient: ActorAddress }
+  | {
+      kind: 'sent';
+      at: Date;
+      message_id: string;
+      recipient: ActorAddress;
+      /** Stamped by the fold: the recipient is the team's entry point (a human
+       *  that is not a seat, against the fold's `entryName`). Read it; never
+       *  compare `recipient.name` to a constant downstream. */
+      to_entry_point: boolean;
+    }
   | { kind: 'processed'; at: Date };
 
 export interface Run {
@@ -88,6 +98,10 @@ export interface Run {
    *  `runStatus`, because `answered` is decided by a `sent` step that lands
    *  after the seat's run has already closed. */
   status: 'running' | 'done';
+  /** Stamped at open from `isSeat(agent, entryName)`: the run is a human
+   *  SEAT's — a user proxy that is not the team's entry point. Read through
+   *  `isHumanSeat`. */
+  seat: boolean;
 }
 
 export interface RunMessage {
@@ -102,6 +116,9 @@ export interface RunMessage {
   timestamp: Date;
   content: string | null;
   absorbed_by: RunKey | null;
+  /** Stamped by the fold: the sender is the team's entry point — "you" —
+   *  against the fold's `entryName`. Read it; never compare `sender.name`. */
+  from_entry_point: boolean;
 }
 
 export interface RunGraph {
@@ -171,8 +188,9 @@ function parentKeyOf(graph: RunGraph, messageId: string): RunKey | null {
 // ---------------------------------------------------------------------------
 
 /** Record the inner message (first record wins: one inner id can be sent to
- *  several supervisors) and append a `sent` step to the sending run. */
-function applySent(graph: RunGraph, msg: SentMessage): RunGraph {
+ *  several supervisors) and append a `sent` step to the sending run, stamped
+ *  with whether its recipient is the entry point. */
+function applySent(graph: RunGraph, msg: SentMessage, entryName: string): RunGraph {
   const inner = msg.message;
   const senderId = msg.sender?.agent_id;
   if (!inner?.id || !senderId || !msg.recipient) return graph;
@@ -187,6 +205,7 @@ function applySent(graph: RunGraph, msg: SentMessage): RunGraph {
       timestamp: at,
       content: inner.content ?? null,
       absorbed_by: null,
+      from_entry_point: isHuman(msg.sender) && !isSeat(msg.sender, entryName),
     });
   }
   const run = runOf(next, inner.parent_id, senderId);
@@ -198,13 +217,18 @@ function applySent(graph: RunGraph, msg: SentMessage): RunGraph {
       at,
       message_id: inner.id,
       recipient: msg.recipient,
+      to_entry_point: isHuman(msg.recipient) && !isSeat(msg.recipient, entryName),
     }),
   );
 }
 
-/** Open run `(message_id, sender)`. A duplicate for an open key never resets
- *  the run. */
-function applyReceived(graph: RunGraph, msg: ReceivedMessage): RunGraph {
+/** Open run `(message_id, sender)`, stamping `seat`. A duplicate for an open
+ *  key never resets the run. */
+function applyReceived(
+  graph: RunGraph,
+  msg: ReceivedMessage,
+  entryName: string,
+): RunGraph {
   const agent = msg.sender;
   if (!agent?.agent_id || !msg.message_id) return graph;
   const key = runKey(msg.message_id, agent.agent_id);
@@ -220,6 +244,7 @@ function applyReceived(graph: RunGraph, msg: ReceivedMessage): RunGraph {
     end: null,
     steps: [{ kind: 'received', at }],
     status: 'running',
+    seat: isSeat(agent, entryName),
   });
 }
 
@@ -320,21 +345,27 @@ function applyEvent(graph: RunGraph, msg: EventMessage): RunGraph {
 /** Pure per-message transition. Returns `graph` itself for every other
  *  message type and for every transition whose target is unknown. Never
  *  throws: a throw inside `map(runGraphFold)` would end `graph$` for the rest
- *  of the session. */
-export function runGraphStep(graph: RunGraph, msg: AkgenticMessage): RunGraph {
+ *  of the session. `entryName` is the team's entry point, which the fold
+ *  stamps (`Run.seat`, the `sent` step's `to_entry_point`). */
+export function runGraphStep(
+  graph: RunGraph,
+  msg: AkgenticMessage,
+  entryName: string,
+): RunGraph {
   if (!msg?.__model__) return graph;
-  if (isSentMessage(msg)) return applySent(graph, msg);
+  if (isSentMessage(msg)) return applySent(graph, msg, entryName);
   if (isProcessedMessage(msg)) return applyProcessed(graph, msg);
-  if (isReceivedMessage(msg)) return applyReceived(graph, msg);
+  if (isReceivedMessage(msg)) return applyReceived(graph, msg, entryName);
   if (isHandledMessage(msg)) return applyHandled(graph, msg);
   if (isEventMessage(msg)) return applyEvent(graph, msg);
   return graph;
 }
 
 /** Pure fold over the full log: no timers, no `Date.now()`, no DOM.
- *  `new Date(msg.timestamp)` is deterministic given the log. */
-export function runGraphFold(log: AkgenticMessage[]): RunGraph {
-  return log.reduce(runGraphStep, emptyRunGraph());
+ *  `new Date(msg.timestamp)` is deterministic given the log. `entryName` is
+ *  REQUIRED, with no default (see `chatFold`). */
+export function runGraphFold(log: AkgenticMessage[], entryName: string): RunGraph {
+  return log.reduce((g, m) => runGraphStep(g, m, entryName), emptyRunGraph());
 }
 
 // ---------------------------------------------------------------------------
@@ -424,13 +455,14 @@ export function descendants(graph: RunGraph, key: RunKey): RunKey[] {
   return [...graph.runs.keys()].filter((k) => k !== key && found.has(k));
 }
 
+/** A human seat's run: the fold's `seat` stamp, never re-derived here. */
 export function isHumanSeat(run: Run): boolean {
-  return run.agent.role === HUMAN_ROLE && run.agent.name !== ENTRY_POINT_NAME;
+  return run.seat;
 }
 
 /**
- * Whether `run` opens a trace: its trigger was written by a Human-ROLE sender
- * (never the `@Human` name — Send-as and multi-human teams, Trap 3), UNLESS it
+ * Whether `run` opens a trace: its trigger was written by a human (`isHuman`,
+ * never the entry point's name — Send-as and multi-human teams, Trap 3), UNLESS it
  * is a human seat answering the question put to it. A seat is answered inside
  * the tree (ADR-037 §D4), so its reply continues the asker's trace rather than
  * starting one; the entry point's reply to a question (case 4) is not a seat
@@ -438,7 +470,7 @@ export function isHumanSeat(run: Run): boolean {
  */
 function opensTrace(graph: RunGraph, run: Run, parent: Run | undefined): boolean {
   const trigger = graph.messages.get(run.message_id);
-  if (trigger?.sender?.role !== HUMAN_ROLE) return false;
+  if (!trigger?.sender || !isHuman(trigger.sender)) return false;
   return parent === undefined || !isHumanSeat(parent);
 }
 
@@ -494,12 +526,12 @@ export function messageChips(graph: RunGraph, key: RunKey): MessageChip[] {
   return [...chips.values()];
 }
 
-/** Done having sent nothing. Human-role runs (the entry point, a seat) are
+/** Done having sent nothing. Human runs (the entry point, a seat) are
  *  never silent: a seat that has not answered yet is `waiting`. */
 export function silent(graph: RunGraph, key: RunKey): boolean {
   const run = graph.runs.get(key);
   if (run === undefined || run.status !== 'done') return false;
-  if (run.agent.role === HUMAN_ROLE) return false;
+  if (isHuman(run.agent)) return false;
   return !run.steps.some((s) => s.kind === 'sent');
 }
 
@@ -513,6 +545,46 @@ export function runStatus(graph: RunGraph, key: RunKey): RunStatus | null {
   return run.steps.some((s) => s.kind === 'sent') ? 'answered' : 'waiting';
 }
 
+/** Every seat run still waiting for its answer, in `runs` insertion order —
+ *  start order, oldest first. The entry point's runs and every agent run are
+ *  not seat runs, so they never appear. The Team tab's badge counts it and the
+ *  seat cards count it per seat: one list, so the two cannot disagree. */
+export function waitingSeatRuns(graph: RunGraph): Run[] {
+  return [...graph.runs.values()].filter(
+    (r) => r.seat && runStatus(graph, r.key) === 'waiting',
+  );
+}
+
+/** One question sent to a seat, and its answer once given. */
+export interface SeatEntry {
+  key: RunKey;
+  /** The question's INNER id — a seat run's `message_id` (ADR-037 §D4) — the
+   *  key the answer is posted under. Never an envelope id, never a run key. */
+  messageId: string;
+  /** `null` when a replay started after the question was asked. */
+  question: RunMessage | null;
+  status: 'waiting' | 'answered';
+  /** The seat's reply: the message of the run's `sent` step; `null` while waiting. */
+  answer: RunMessage | null;
+}
+
+/** Every question sent to one seat, oldest first, for the seat's dialog. The
+ *  status is `runStatus`'s, the one waiting rule the badge reads too. */
+export function seatThread(graph: RunGraph, seatId: string): SeatEntry[] {
+  return [...graph.runs.values()]
+    .filter((r) => r.seat && r.agent.agent_id === seatId)
+    .map((r): SeatEntry => {
+      const sent = r.steps.find((s) => s.kind === 'sent');
+      return {
+        key: r.key,
+        messageId: r.message_id,
+        question: graph.messages.get(r.message_id) ?? null,
+        status: runStatus(graph, r.key) === 'answered' ? 'answered' : 'waiting',
+        answer: sent ? (graph.messages.get(sent.message_id) ?? null) : null,
+      };
+    });
+}
+
 /**
  * RunGraphService — Epic 55 (ADR-037 §D10). A projection over
  * `MessageLogService.log$`, in the shape of `ChatService.chat$`: it re-folds
@@ -522,8 +594,12 @@ export function runStatus(graph: RunGraph, key: RunKey): RunStatus | null {
 export class RunGraphService {
   private readonly log: MessageLogService = inject(MessageLogService);
 
-  readonly graph$: Observable<RunGraph> = this.log.log$.pipe(
-    map(runGraphFold),
+  /** Composed exactly as `ChatService.chat$` is — see there for why. */
+  readonly graph$: Observable<RunGraph> = combineLatest([
+    this.log.log$,
+    inject(ENTRY_NAME),
+  ]).pipe(
+    map(([log, entryName]) => runGraphFold(log, entryName)),
     shareReplay(1),
   );
 }

@@ -17,6 +17,7 @@ import {
   traceDuration,
   TraceSummary,
 } from '../../../../services/process/selectors/trace-summary';
+import { isHuman } from '../../../../services/process/selectors/actor-kind';
 import { actorInitial, displayActorName, DisplayActorNamePipe } from '../../../../shared/util/util';
 import { TraceTreeComponent } from './trace-tree.component';
 
@@ -168,6 +169,9 @@ export class TraceCardComponent {
   initialOf(agent: ActorAddress): string {
     return actorInitial(agent.name);
   }
+
+  /** A person, the entry point or a seat, wears the human ground, as on the Team card. */
+  readonly isHuman = isHuman;
 
   onToggle(): void {
     this.toggle.emit(this.summary().root);

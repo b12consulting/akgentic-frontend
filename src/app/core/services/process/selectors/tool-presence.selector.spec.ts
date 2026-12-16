@@ -23,7 +23,6 @@ function baseSender(name: string) {
     name,
     role: 'Agent',
     squad_id: 's1',
-    user_message: false,
   };
 }
 

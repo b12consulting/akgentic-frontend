@@ -13,10 +13,17 @@ import {
 } from '../../../../../../testing/i18n-testing';
 import { TASK_BOARD_HIDE_CLOSED_KEY, TaskBoardComponent } from './task-board.component';
 
-type Node = { actorName: string; name: string; role: string; thinking?: boolean };
+type Node = {
+  actorName: string;
+  name: string;
+  role: string;
+  thinking?: boolean;
+  isUserProxy?: boolean;
+  isEntryPoint?: boolean;
+};
 
 const ROSTER: Node[] = [
-  { actorName: '@Human', name: 'human-id', role: 'Human' },
+  { actorName: '@Human', name: 'human-id', role: 'Human', isUserProxy: true, isEntryPoint: true },
   { actorName: '@Manager', name: 'manager-id', role: 'Manager' },
   { actorName: '@Expert', name: 'expert-id', role: 'Expert' },
   { actorName: PLANNING_ACTOR_NAME, name: 'planning-id', role: 'ToolActor' },

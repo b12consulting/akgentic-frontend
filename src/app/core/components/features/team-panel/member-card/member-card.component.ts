@@ -18,9 +18,9 @@ import { InspectorMember } from '../../../../services/console/inspector/team-pan
  * unwired and unreachable from the keyboard. The row emits its agent_id and
  * lets whoever mounts the panel decide what "select" means.
  *
- * ONE OUTPUT, one destination: `selected` means "show this member in the
- * Member tab", as it has since Epic 56. The card decides nothing about what
- * that means — the host routes it.
+ * `selected` is emitted for every kind; the card decides nothing about what it
+ * means. The host routes it: an agent opens in the Member tab, a human seat
+ * opens its questions.
  *
  * Everything rendered here is pre-derived by `buildInspectorTeam`: the label,
  * the monogram, the role KEY and the depth. The card decides nothing about who
@@ -42,5 +42,12 @@ export class MemberCardComponent {
 
   onSelect(): void {
     this.selected.emit(this.member.id);
+  }
+
+  /** Both keys spelled out, so the i18n audit sees each one referenced. */
+  get waitingKey(): string {
+    return this.member.waiting === 1
+      ? 'inspector.questionsWaitingOne'
+      : 'inspector.questionsWaitingMany';
   }
 }

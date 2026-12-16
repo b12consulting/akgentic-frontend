@@ -17,6 +17,7 @@ function member(overrides: Partial<InspectorMember> = {}): InspectorMember {
     depth: 0,
     active: true,
     colour: null,
+    waiting: 0,
     ...overrides,
   };
 }
@@ -121,18 +122,28 @@ describe('MemberCardComponent', () => {
     expect(card().classList).not.toContain('supervisor');
   });
 
+  /** The ROW carries the depth, so the indent covers the card and the
+   *  waiting line under it alike. */
+  function row(): HTMLElement {
+    const el = (fixture.nativeElement as HTMLElement).querySelector('.member-row');
+    if (el === null) {
+      throw new Error('the row did not render');
+    }
+    return el as HTMLElement;
+  }
+
   it('publishes its DEPTH and lets the stylesheet own the step size', () => {
     // The card used to bind computed pixels, multiplying by a TypeScript
     // constant — which made `--akg-member-indent` a dead token that a
     // deployment could re-point with no effect. The seam is the depth.
     render(member({ depth: 0 }));
-    expect(card().style.getPropertyValue('--akg-depth')).toBe('0');
+    expect(row().style.getPropertyValue('--akg-depth')).toBe('0');
     // And nothing writes the offset directly any more, which is what would
     // reintroduce the second owner.
-    expect(card().style.marginLeft).toBe('');
+    expect(row().style.marginLeft).toBe('');
 
     render(member({ depth: 2 }));
-    expect(card().style.getPropertyValue('--akg-depth')).toBe('2');
+    expect(row().style.getPropertyValue('--akg-depth')).toBe('2');
   });
 
   it('multiplies the depth by whatever the indent token says', () => {
@@ -147,7 +158,7 @@ describe('MemberCardComponent', () => {
       '10px',
     );
 
-    expect(getComputedStyle(card()).marginLeft).toBe('30px');
+    expect(getComputedStyle(row()).marginLeft).toBe('30px');
   });
 
   it('renders the monogram the selector derived', () => {
@@ -198,6 +209,109 @@ describe('MemberCardComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('app-icon-button')).toBeNull();
     expect(host.querySelectorAll('button').length).toBe(1);
+  });
+});
+
+/**
+ * A HUMAN SEAT, and the questions waiting on it.
+ *
+ * The seat's card is a button like any other: it reports its id and the host
+ * opens the seat's questions. While questions wait, a count sits BESIDE the
+ * card.
+ */
+describe('MemberCardComponent — seat and waiting questions', () => {
+  let fixture: ComponentFixture<MemberCardComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MemberCardComponent],
+      providers: [provideTranslateTesting()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(MemberCardComponent);
+    setTestTranslations({
+      inspector: {
+        questionsWaitingOne: '<<one:{{count}}>>',
+        questionsWaitingMany: '<<many:{{count}}>>',
+        replyAs: '<<replyAs:{{seat}}>>',
+      },
+    });
+  });
+
+  function seat(overrides: Partial<InspectorMember> = {}): InspectorMember {
+    return member({
+      id: 'seat-1',
+      label: '@Support',
+      kind: 'seat',
+      roleKey: 'inspector.role.seat',
+      active: false,
+      ...overrides,
+    });
+  }
+
+  function render(m: InspectorMember): HTMLElement {
+    fixture.componentRef.setInput('member', m);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('draws no waiting line at 0', () => {
+    const host = render(seat({ waiting: 0 }));
+
+    expect(host.querySelector('.member-waiting')).toBeNull();
+  });
+
+  it('draws the singular count at 1', () => {
+    const host = render(seat({ waiting: 1 }));
+
+    expect(host.querySelector('.member-waiting__count')?.textContent?.trim()).toBe(
+      '<<one:1>>',
+    );
+  });
+
+  it('draws the plural count at 2', () => {
+    const host = render(seat({ waiting: 2 }));
+
+    expect(host.querySelector('.member-waiting__count')?.textContent?.trim()).toBe(
+      '<<many:2>>',
+    );
+  });
+
+  it('a seat card is a button that emits selected with its id, labelled reply-as', () => {
+    const host = render(seat({ id: 'seat-7', waiting: 1 }));
+    const selected: string[] = [];
+    fixture.componentInstance.selected.subscribe((id) => selected.push(id));
+
+    const card = host.querySelector<HTMLElement>('.member-card')!;
+    expect(card.tagName).toBe('BUTTON');
+    expect(card.classList).toContain('seat');
+    expect(card.getAttribute('aria-label')).toBe('<<replyAs:@Support>>');
+    card.click();
+
+    expect(selected).toEqual(['seat-7']);
+    // The card is the row's only control; the waiting line holds none.
+    expect(host.querySelectorAll('button').length).toBe(1);
+  });
+
+  it('marks the seat card as waiting only while a question waits', () => {
+    // `.waiting` carries the attention tone the trace's waiting dot wears.
+    const card = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.member-card')!;
+
+    render(seat({ waiting: 1 }));
+    expect(card().classList).toContain('waiting');
+
+    render(seat({ waiting: 0 }));
+    expect(card().classList).not.toContain('waiting');
+  });
+
+  it('still shows the seat its name and role', () => {
+    const host = render(seat());
+
+    expect(host.querySelector('.member-name')?.textContent?.trim()).toBe('@Support');
+    expect(host.querySelector('.member-role')?.textContent?.trim()).toBe(
+      'inspector.role.seat',
+    );
   });
 });
 

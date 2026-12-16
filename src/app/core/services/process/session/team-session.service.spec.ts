@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, skip, Subject } from 'rxjs';
+import { BehaviorSubject, firstValueFrom, skip, Subject } from 'rxjs';
 import { WebSocketSubject } from 'rxjs/webSocket';
 
 import { asyncClosingSocket } from '../../../../../testing/async-closing-socket';
@@ -24,16 +24,18 @@ import { TeamDescriptionReactor } from '../event/team-description-reactor';
 import { WakeUpSource } from '../event/wake-up-source';
 import { runGraphFold, runKey } from '../selectors/run-graph.selector';
 import { RunSelectionState } from '../ui-state/run-selection';
+import { SelectionService } from '../ui-state/selection.service';
 import { TraceFoldState } from '../ui-state/trace-fold-state';
 import { TeamSessionService } from './team-session.service';
 
 /**
- * A team switch resets the transcript's open cards and selected run (Epic 55).
+ * A team switch resets the transcript's open cards and selected run (Epic 55),
+ * and shuts the seat dialog.
  *
- * The route's injector is reused when only `:id` changes, so `TraceFoldState`
- * and `RunSelectionState` outlive a team; without the reset in `close()`, a
- * round trip back to a team would find its old card open and its old run
- * selected.
+ * The route's injector is reused when only `:id` changes, so `TraceFoldState`,
+ * `RunSelectionState` and `SelectionService` outlive a team; without the reset
+ * in `close()`, a round trip back to a team would find its old card open and
+ * its old run selected, and the next team would pop the old seat's dialog.
  */
 describe('TeamSessionService — a team switch resets the transcript state', () => {
   let session: TeamSessionService;
@@ -46,6 +48,7 @@ describe('TeamSessionService — a team switch resets the transcript state', () 
         TeamSessionService,
         TraceFoldState,
         RunSelectionState,
+        SelectionService,
         {
           provide: ContextService,
           useValue: {
@@ -69,7 +72,7 @@ describe('TeamSessionService — a team switch resets the transcript state', () 
     const graph = runGraphFold([
       sent('U1', HUMAN, MANAGER, null, 1),
       received('U1', MANAGER, 2),
-    ]);
+    ], '@Human');
     const root = runKey('U1', MANAGER.agent_id);
 
     expect(await session.open('A')).toBe('opened');
@@ -83,6 +86,16 @@ describe('TeamSessionService — a team switch resets the transcript state', () 
     expect(selection.selected()).toBeNull();
     expect(folds.isOpen(root)).toBeFalse();
     expect(folds.openKeys().size).toBe(0);
+  });
+
+  it('A → B: the seat dialog open on A is shut', async () => {
+    const seats = TestBed.inject(SelectionService);
+    await session.open('A');
+    seats.openSeat({ agent_id: 'seat-1', name: '@HumanSupport' });
+
+    await session.open('B');
+
+    expect(await firstValueFrom(seats.seat$)).toBeNull();
   });
 });
 
@@ -110,6 +123,7 @@ describe('TeamSessionService — dispose() closes the pipeline (#405)', () => {
         TeamSessionService,
         TraceFoldState,
         RunSelectionState,
+        SelectionService,
         { provide: ContextService, useValue: { currentProcessId$, getCurrentTeam } },
         { provide: AkgentService, useValue: { unselect: () => undefined } },
         { provide: IngestionService, useValue: { init, close: ingestionClose } },
@@ -179,6 +193,7 @@ describe('TeamSessionService — a stale socket close raises no toast (#405)', (
         IngestionService,
         TraceFoldState,
         RunSelectionState,
+        SelectionService,
         TeamSessionService,
         {
           provide: SELECTED_AGENT_ID,

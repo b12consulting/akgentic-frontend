@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 
 import {
   ActorAddress,
@@ -31,11 +31,15 @@ import {
   runKey,
   runsOf,
   runStatus,
+  seatThread,
   silent,
   TOOL_ARGUMENTS_PREVIEW_LENGTH,
   traceRootOf,
+  waitingSeatRuns,
 } from './run-graph.selector';
 import { buildPreview } from './chat-message.model';
+import { ENTRY_NAME } from './entry-name';
+import * as B from '../../../../../testing/run-log-builders';
 
 // ---------------------------------------------------------------------------
 // Builders: real wire shapes (message.types.ts). Timestamps are whole seconds
@@ -60,7 +64,6 @@ function addr(name: string, role: string, agentId: string): ActorAddress {
     role,
     agent_id: agentId,
     squad_id: 'squad-1',
-    user_message: false,
   };
 }
 
@@ -224,7 +227,7 @@ function absorbedMap(graph: RunGraph): Record<string, RunKey> {
 
 describe('runGraphStep — transitions', () => {
   it('SentMessage records the INNER message, keyed by the inner id', () => {
-    const g = runGraphStep(EMPTY_RUN_GRAPH, sent('U1', HUMAN, MANAGER, null, 1));
+    const g = runGraphStep(EMPTY_RUN_GRAPH, sent('U1', HUMAN, MANAGER, null, 1), '@Human');
     expect([...g.messages.keys()]).toEqual(['U1']);
     const m = g.messages.get('U1')!;
     expect(m.sender).toEqual(HUMAN);
@@ -233,6 +236,7 @@ describe('runGraphStep — transitions', () => {
     expect(m.timestamp).toEqual(at(1));
     expect(m.content).toBe('content of U1');
     expect(m.absorbed_by).toBeNull();
+    expect(m.from_entry_point).toBeTrue();
     expect(g.messages.has('env-U1-manager-id')).toBeFalse();
   });
 
@@ -241,12 +245,13 @@ describe('runGraphStep — transitions', () => {
       sent('U1', HUMAN, MANAGER, null, 1),
       received('U1', MANAGER, 2),
       sent('D1', MANAGER, EXPERT, 'U1', 3),
-    ]);
+    ], '@Human');
     expect(run(g, k('U1', MANAGER)).steps[1]).toEqual({
       kind: 'sent',
       at: at(3),
       message_id: 'D1',
       recipient: EXPERT,
+      to_entry_point: false,
     });
   });
 
@@ -254,7 +259,7 @@ describe('runGraphStep — transitions', () => {
     const g = runGraphFold([
       sent('U1', HUMAN, MANAGER, null, 1),
       received('U1', MANAGER, 2),
-    ]);
+    ], '@Human');
     expect(run(g, k('U1', MANAGER))).toEqual({
       key: k('U1', MANAGER),
       message_id: 'U1',
@@ -265,6 +270,7 @@ describe('runGraphStep — transitions', () => {
       end: null,
       steps: [{ kind: 'received', at: at(2) }],
       status: 'running',
+      seat: false,
     });
   });
 
@@ -272,7 +278,7 @@ describe('runGraphStep — transitions', () => {
     const g = runGraphFold([
       received('U1', MANAGER, 2),
       toolCall('t1', 'search', MANAGER, 'U1', 3),
-    ]);
+    ], '@Human');
     expect(run(g, k('U1', MANAGER)).steps[1]).toEqual({
       kind: 'tool',
       at: at(3),
@@ -296,7 +302,7 @@ describe('runGraphStep — transitions', () => {
       received('U1', MANAGER, 2),
       call('t1', '{"path": "onboarding/sept-signups.csv"}'),
       call('t2', long),
-    ]);
+    ], '@Human');
     const [, first, second] = run(g, k('U1', MANAGER)).steps;
     expect(first.kind === 'tool' && first.arguments_preview).toBe(
       buildPreview('{"path": "onboarding/sept-signups.csv"}', 160),
@@ -316,7 +322,7 @@ describe('runGraphStep — transitions', () => {
       toolCall('t1', 'search', MANAGER, 'U1', 3),
       toolCall('t2', 'read', MANAGER, 'U1', 4),
       toolReturn('t1', 'search', MANAGER, 'U1', 5, false),
-    ]);
+    ], '@Human');
     const steps = run(g, k('U1', MANAGER)).steps;
     expect(steps[1]).toEqual(
       jasmine.objectContaining({ tool_call_id: 't1', done: true, success: false }),
@@ -331,7 +337,7 @@ describe('runGraphStep — transitions', () => {
       received('U1', MANAGER, 2),
       sent('U2', HUMAN, MANAGER, null, 3),
       handled('U2', MANAGER, 'U1', 4),
-    ]);
+    ], '@Human');
     expect(g.messages.get('U2')!.absorbed_by).toBe(k('U1', MANAGER));
     expect(run(g, k('U1', MANAGER)).steps[1]).toEqual({
       kind: 'absorbed',
@@ -341,7 +347,7 @@ describe('runGraphStep — transitions', () => {
   });
 
   it('ProcessedMessage closes run (message_id, sender)', () => {
-    const g = runGraphFold([received('U1', MANAGER, 2), processed('U1', MANAGER, 5)]);
+    const g = runGraphFold([received('U1', MANAGER, 2), processed('U1', MANAGER, 5)], '@Human');
     const r = run(g, k('U1', MANAGER));
     expect(r.status).toBe('done');
     expect(r.end).toEqual(at(5));
@@ -354,7 +360,7 @@ describe('runGraphStep — transitions', () => {
       received('U1', MANAGER, 2),
       processed('U1', MANAGER, 3),
     ];
-    expect(runGraphFold(log)).toEqual(runGraphFold(log));
+    expect(runGraphFold(log, '@Human')).toEqual(runGraphFold(log, '@Human'));
   });
 });
 
@@ -366,7 +372,7 @@ describe('runGraphStep — passthrough returns the same reference', () => {
   const base = runGraphFold([
     sent('U1', HUMAN, MANAGER, null, 1),
     received('U1', MANAGER, 2),
-  ]);
+  ], '@Human');
 
   it('StartMessage', () => {
     const start: StartMessage = {
@@ -382,7 +388,7 @@ describe('runGraphStep — passthrough returns the same reference', () => {
       },
       parent: null,
     };
-    expect(runGraphStep(base, start)).toBe(base);
+    expect(runGraphStep(base, start, '@Human')).toBe(base);
   });
 
   it('StateChangedMessage', () => {
@@ -391,7 +397,7 @@ describe('runGraphStep — passthrough returns the same reference', () => {
       __model__: `${ORCH}.StateChangedMessage`,
       state: { phase: 'x' },
     };
-    expect(runGraphStep(base, msg)).toBe(base);
+    expect(runGraphStep(base, msg, '@Human')).toBe(base);
   });
 
   it('an EventMessage with a non-tool inner event', () => {
@@ -400,7 +406,7 @@ describe('runGraphStep — passthrough returns the same reference', () => {
       __model__: `${ORCH}.EventMessage`,
       event: { __model__: 'akgentic.llm.event.LlmMessageEvent' },
     };
-    expect(runGraphStep(base, msg)).toBe(base);
+    expect(runGraphStep(base, msg, '@Human')).toBe(base);
   });
 
   it('a ToolStateEvent (out of scope: its parent_id is unverified)', () => {
@@ -413,7 +419,7 @@ describe('runGraphStep — passthrough returns the same reference', () => {
         tool_name: 'search',
       },
     };
-    expect(runGraphStep(base, msg)).toBe(base);
+    expect(runGraphStep(base, msg, '@Human')).toBe(base);
   });
 
   it('an EventMessage with no event', () => {
@@ -421,56 +427,56 @@ describe('runGraphStep — passthrough returns the same reference', () => {
       ...envelope('evt-2', MANAGER, 'U1', 3),
       __model__: `${ORCH}.EventMessage`,
     } as EventMessage;
-    expect(runGraphStep(base, msg)).toBe(base);
+    expect(runGraphStep(base, msg, '@Human')).toBe(base);
   });
 
   it('a message with no __model__', () => {
     const msg = { ...envelope('x', MANAGER, 'U1', 3) } as AkgenticMessage;
-    expect(runGraphStep(base, msg)).toBe(base);
+    expect(runGraphStep(base, msg, '@Human')).toBe(base);
   });
 
   it('a tool return for an unknown run', () => {
-    expect(runGraphStep(base, toolReturn('t9', 'x', EXPERT, 'U1', 3))).toBe(base);
+    expect(runGraphStep(base, toolReturn('t9', 'x', EXPERT, 'U1', 3), '@Human')).toBe(base);
   });
 
   it('a tool return with an unknown tool_call_id on a known run', () => {
-    expect(runGraphStep(base, toolReturn('t9', 'x', MANAGER, 'U1', 3))).toBe(base);
+    expect(runGraphStep(base, toolReturn('t9', 'x', MANAGER, 'U1', 3), '@Human')).toBe(base);
   });
 
   it('a tool call for an unknown run', () => {
-    expect(runGraphStep(base, toolCall('t1', 'x', MANAGER, 'Z', 3))).toBe(base);
+    expect(runGraphStep(base, toolCall('t1', 'x', MANAGER, 'Z', 3), '@Human')).toBe(base);
   });
 
   it('a duplicate ReceivedMessage for an already-open key', () => {
-    expect(runGraphStep(base, received('U1', MANAGER, 9))).toBe(base);
+    expect(runGraphStep(base, received('U1', MANAGER, 9), '@Human')).toBe(base);
   });
 
   it('a ProcessedMessage for an unknown run', () => {
-    expect(runGraphStep(base, processed('Z', MANAGER, 3))).toBe(base);
+    expect(runGraphStep(base, processed('Z', MANAGER, 3), '@Human')).toBe(base);
   });
 
   it('a second ProcessedMessage for a closed run', () => {
-    const closed = runGraphStep(base, processed('U1', MANAGER, 3));
-    expect(runGraphStep(closed, processed('U1', MANAGER, 4))).toBe(closed);
+    const closed = runGraphStep(base, processed('U1', MANAGER, 3), '@Human');
+    expect(runGraphStep(closed, processed('U1', MANAGER, 4), '@Human')).toBe(closed);
   });
 
   it('a HandledMessage whose run is unknown', () => {
-    expect(runGraphStep(base, handled('U1', EXPERT, 'U1', 3))).toBe(base);
+    expect(runGraphStep(base, handled('U1', EXPERT, 'U1', 3), '@Human')).toBe(base);
   });
 
   it('a HandledMessage whose message is unknown', () => {
-    expect(runGraphStep(base, handled('Z', MANAGER, 'U1', 3))).toBe(base);
+    expect(runGraphStep(base, handled('Z', MANAGER, 'U1', 3), '@Human')).toBe(base);
   });
 
   it('a repeat inner id whose sending run is unknown', () => {
-    expect(runGraphStep(base, sent('U1', HUMAN, LEAD, null, 3))).toBe(base);
+    expect(runGraphStep(base, sent('U1', HUMAN, LEAD, null, 3), '@Human')).toBe(base);
   });
 
   it('a ReceivedMessage with no sender, and a SentMessage with no inner message', () => {
     const noSender = { ...received('U2', MANAGER, 3), sender: undefined };
-    expect(runGraphStep(base, noSender as unknown as ReceivedMessage)).toBe(base);
+    expect(runGraphStep(base, noSender as unknown as ReceivedMessage, '@Human')).toBe(base);
     const noInner = { ...sent('U2', HUMAN, MANAGER, null, 3), message: undefined };
-    expect(runGraphStep(base, noInner as unknown as SentMessage)).toBe(base);
+    expect(runGraphStep(base, noInner as unknown as SentMessage, '@Human')).toBe(base);
   });
 });
 
@@ -489,7 +495,7 @@ describe('run graph helpers', () => {
     received('S', SUPPORT, 6),
     sent('D2', EXPERT, ASSISTANT, 'D1', 7),
     received('D2', ASSISTANT, 8),
-  ]);
+  ], '@Human');
 
   it('ancestors: parent first, root last, excluding the key', () => {
     expect(ancestors(tree, k('D2', ASSISTANT))).toEqual([
@@ -538,7 +544,7 @@ describe('run graph helpers', () => {
       sent('D2', EXPERT, ASSISTANT, 'D1', 6),
       received('D2', ASSISTANT, 7),
       received('S', SUPPORT, 8),
-    ]);
+    ], '@Human');
     expect(descendants(g, k('U1', MANAGER))).toEqual([
       k('D1', EXPERT),
       k('D2', ASSISTANT),
@@ -556,7 +562,7 @@ describe('run graph helpers', () => {
       received('D1', EXPERT, 4),
       sent('R1', EXPERT, MANAGER, 'D1', 5),
       received('R1', MANAGER, 6),
-    ]);
+    ], '@Human');
     // (R1,Manager) → (D1,Expert) → (U1,Manager): the walk must stop at the
     // run triggered by @Alice, not run on to the top.
     expect(traceRootOf(g, k('R1', MANAGER))).toBe(k('U1', MANAGER));
@@ -570,7 +576,7 @@ describe('run graph helpers', () => {
       received('D1', EXPERT, 2),
       // And a run whose trigger we never saw at all.
       received('D9', ASSISTANT, 3),
-    ]);
+    ], '@Human');
     expect(run(g, k('D1', EXPERT)).parent_key).toBe(k('X', MANAGER));
     expect(ancestors(g, k('D1', EXPERT))).toEqual([]);
     expect(traceRootOf(g, k('D1', EXPERT))).toBe(k('D1', EXPERT));
@@ -584,7 +590,7 @@ describe('run graph helpers', () => {
       sent('A1', MANAGER, HUMAN, 'U1', 2),
       sent('D1', MANAGER, EXPERT, 'U1', 3),
       sent('A2', MANAGER, HUMAN, 'U1', 4),
-    ]);
+    ], '@Human');
     expect(messageChips(g, k('U1', MANAGER))).toEqual([
       { recipient: HUMAN, count: 2 },
       { recipient: EXPERT, count: 1 },
@@ -602,7 +608,7 @@ describe('run graph helpers', () => {
       received('R3', MANAGER, 6),
       received('A', HUMAN, 7),
       processed('A', HUMAN, 8),
-    ]);
+    ], '@Human');
     expect(silent(g, k('R1', MANAGER))).toBeTrue();
     expect(silent(g, k('R2', MANAGER))).toBeFalse(); // sent something
     expect(silent(g, k('R3', MANAGER))).toBeFalse(); // still running
@@ -611,7 +617,7 @@ describe('run graph helpers', () => {
   });
 
   it('isHumanSeat: Human role, not the entry point', () => {
-    const g = runGraphFold([received('S', SUPPORT, 1), received('Q', HUMAN, 2)]);
+    const g = runGraphFold([received('S', SUPPORT, 1), received('Q', HUMAN, 2)], '@Human');
     expect(isHumanSeat(run(g, k('S', SUPPORT)))).toBeTrue();
     expect(isHumanSeat(run(g, k('Q', HUMAN)))).toBeFalse();
     expect(isHumanSeat(run(tree, k('U1', MANAGER)))).toBeFalse();
@@ -624,17 +630,17 @@ describe('run graph helpers', () => {
       received('S', SUPPORT, 3),
       processed('S', SUPPORT, 4),
     ];
-    const waiting = runGraphFold(prefix);
+    const waiting = runGraphFold(prefix, '@Human');
     expect(runStatus(waiting, k('S', SUPPORT))).toBe('waiting');
     expect(runStatus(waiting, k('U1', MANAGER))).toBe('running');
-    const answered = runGraphFold([...prefix, sent('Sa', SUPPORT, MANAGER, 'S', 5)]);
+    const answered = runGraphFold([...prefix, sent('Sa', SUPPORT, MANAGER, 'S', 5)], '@Human');
     expect(runStatus(answered, k('S', SUPPORT))).toBe('answered');
     expect(runStatus(answered, k('nope', SUPPORT))).toBeNull();
   });
 
   it('pickedUpAt is null for an unknown or unread message', () => {
     expect(pickedUpAt(tree, 'nope')).toBeNull();
-    const g = runGraphFold([sent('U1', HUMAN, MANAGER, null, 1)]);
+    const g = runGraphFold([sent('U1', HUMAN, MANAGER, null, 1)], '@Human');
     expect(pickedUpAt(g, 'U1')).toBeNull();
   });
 });
@@ -653,7 +659,7 @@ describe('case 1 — direct answer', () => {
     processed('U1', MANAGER, 6),
     received('A1', HUMAN, 7),
     processed('A1', HUMAN, 8),
-  ]);
+  ], '@Human');
 
   it('runs, parents, roots, silence, absorption, pick-up', () => {
     expect(keys(g)).toEqual([k('U1', MANAGER), k('A1', HUMAN)]);
@@ -689,7 +695,7 @@ describe('case 2 — fan-out, replies queued; @Manager runs 3 times', () => {
     received('Ra', MANAGER, 14),
     sent('A', MANAGER, HUMAN, 'Ra', 15),
     processed('Ra', MANAGER, 16),
-  ]);
+  ], '@Human');
 
   it('runs, parents, roots, silence, absorption, pick-up', () => {
     expect(keys(g)).toEqual([
@@ -736,7 +742,7 @@ describe('case 3 — fan-in by absorption in a reply-triggered run', () => {
     toolReturn('t2', 'read_mailbox', MANAGER, 'Ra', 17),
     sent('A', MANAGER, HUMAN, 'Ra', 18),
     processed('Ra', MANAGER, 19),
-  ]);
+  ], '@Human');
 
   it('runs, parents, roots, silence, absorption, pick-up', () => {
     expect(keys(g)).toEqual([
@@ -780,7 +786,7 @@ describe('case 4 — Manager asks you a question; your reply continues', () => {
     processed('U2', MANAGER, 10),
     received('A', HUMAN, 11),
     processed('A', HUMAN, 12),
-  ]);
+  ], '@Human');
   const R2 = k('U2', MANAGER);
 
   it('runs, parents, roots, silence, absorption, pick-up', () => {
@@ -849,7 +855,7 @@ describe('case 5 — delegation chain, a human seat, a failed tool', () => {
     received('Sa', MANAGER, 30),
     sent('A', MANAGER, HUMAN, 'Sa', 31),
     processed('Sa', MANAGER, 32),
-  ]);
+  ], '@Human');
   const SEAT = k('S', SUPPORT);
 
   it('the parent of every run', () => {
@@ -886,7 +892,7 @@ describe('case 5 — delegation chain, a human seat, a failed tool', () => {
   });
 
   it('the seat is waiting on the prefix and answered once its reply arrives', () => {
-    expect(runStatus(runGraphFold(beforeAnswer), SEAT)).toBe('waiting');
+    expect(runStatus(runGraphFold(beforeAnswer, '@Human'), SEAT)).toBe('waiting');
     expect(runStatus(g, SEAT)).toBe('answered');
   });
 });
@@ -901,7 +907,7 @@ describe('case 6 — you add a message mid-run and it is absorbed', () => {
     toolReturn('t1', 'search', MANAGER, 'U1', 6),
     sent('A', MANAGER, HUMAN, 'U1', 7),
     processed('U1', MANAGER, 8),
-  ]);
+  ], '@Human');
 
   it('runs, parents, roots, silence, absorption, pick-up', () => {
     expect(keys(g)).toEqual([k('U1', MANAGER)]);
@@ -939,7 +945,7 @@ describe('case 7 — two follow-ups queued, each answered in its own later run',
     received('U3', MANAGER, 18),
     sent('A3', MANAGER, HUMAN, 'U3', 19),
     processed('U3', MANAGER, 20),
-  ]);
+  ], '@Human');
   const R3 = k('U2', MANAGER);
   const R4 = k('U3', MANAGER);
 
@@ -964,7 +970,7 @@ describe('case 7 — two follow-ups queued, each answered in its own later run',
   });
 
   it('the follow-ups are not picked up until their own ReceivedMessage', () => {
-    const prefix = runGraphFold(beforePickUp);
+    const prefix = runGraphFold(beforePickUp, '@Human');
     expect(pickedUpAt(prefix, 'U1')).toEqual(at(2));
     expect(pickedUpAt(prefix, 'U2')).toBeNull();
     expect(pickedUpAt(prefix, 'U3')).toBeNull();
@@ -991,7 +997,7 @@ describe('two supervisors receive one inner message', () => {
     sent('D2', LEAD, EXPERT, 'M', 5),
     received('D1', EXPERT, 6),
     received('D2', EXPERT, 7),
-  ]);
+  ], '@Human');
 
   it('opens two runs under distinct keys, each parenting its own delegation', () => {
     expect(keys(g)).toEqual([
@@ -1021,7 +1027,7 @@ describe('a tool return that lands after its run closed', () => {
       toolCall('t1', 'search', MANAGER, 'U1', 2),
       processed('U1', MANAGER, 3),
       toolReturn('t1', 'search', MANAGER, 'U1', 4),
-    ]);
+    ], '@Human');
     const r = run(g, k('U1', MANAGER));
     expect(r.status).toBe('done');
     expect(r.end).toEqual(at(3));
@@ -1058,7 +1064,7 @@ describe('a cancel absorbed through HandledMessage', () => {
 
   it('is an ordinary absorbed step, and the fold never reads the inner __model__', () => {
     const { log, reads } = cancelLog();
-    const g = runGraphFold(log);
+    const g = runGraphFold(log, '@Human');
     expect(g.messages.get('X')!.absorbed_by).toBe(k('U1', MANAGER));
     expect(run(g, k('U1', MANAGER)).steps).toContain({
       kind: 'absorbed',
@@ -1079,7 +1085,7 @@ describe('RunGraphService (selector over log$)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [MessageLogService, RunGraphService],
+      providers: [{ provide: ENTRY_NAME, useValue: of('@Human') }, MessageLogService, RunGraphService],
     });
     log = TestBed.inject(MessageLogService);
     service = TestBed.inject(RunGraphService);
@@ -1122,11 +1128,11 @@ describe('RunGraphService (selector over log$)', () => {
 describe('fold hygiene', () => {
   it('a caller writing into EMPTY_RUN_GRAPH cannot reach a fold', () => {
     const runs = EMPTY_RUN_GRAPH.runs as Map<RunKey, Run>;
-    const stray = run(runGraphFold([received('X', MANAGER, 1)]), k('X', MANAGER));
+    const stray = run(runGraphFold([received('X', MANAGER, 1)], '@Human'), k('X', MANAGER));
     runs.set(stray.key, stray);
     try {
-      expect(runGraphFold([]).runs.size).toBe(0);
-      expect(keys(runGraphFold([received('U1', MANAGER, 2)]))).toEqual([k('U1', MANAGER)]);
+      expect(runGraphFold([], '@Human').runs.size).toBe(0);
+      expect(keys(runGraphFold([received('U1', MANAGER, 2)], '@Human'))).toEqual([k('U1', MANAGER)]);
     } finally {
       runs.delete(stray.key);
     }
@@ -1136,7 +1142,7 @@ describe('fold hygiene', () => {
   it('a tool return without `success` records null, never undefined', () => {
     const bare = toolReturn('t1', 'search', MANAGER, 'U1', 3);
     delete (bare.event as { success?: boolean }).success;
-    const g = runGraphFold([received('U1', MANAGER, 1), toolCall('t1', 'search', MANAGER, 'U1', 2), bare]);
+    const g = runGraphFold([received('U1', MANAGER, 1), toolCall('t1', 'search', MANAGER, 'U1', 2), bare], '@Human');
     expect(run(g, k('U1', MANAGER)).steps[1]).toEqual(
       jasmine.objectContaining({ done: true, success: null }),
     );
@@ -1151,7 +1157,7 @@ describe('the per-graph index', () => {
     received('M', LEAD, 3),
     sent('D1', MANAGER, EXPERT, 'M', 4),
     received('D1', EXPERT, 5),
-  ]);
+  ], '@Human');
 
   it('runsOf lists every run a message triggered, in start order', () => {
     expect(runsOf(g, 'M').map((r) => r.key)).toEqual([k('M', MANAGER), k('M', LEAD)]);
@@ -1166,10 +1172,114 @@ describe('the per-graph index', () => {
   it('never goes stale: a later graph sees the runs added since', () => {
     expect(childKeys(g, k('D1', EXPERT))).toEqual([]);
     const next = runGraphStep(
-      runGraphStep(g, sent('D2', EXPERT, ASSISTANT, 'D1', 6)),
+      runGraphStep(g, sent('D2', EXPERT, ASSISTANT, 'D1', 6), '@Human'),
       received('D2', ASSISTANT, 7),
+      '@Human',
     );
     expect(childKeys(next, k('D1', EXPERT))).toEqual([k('D2', ASSISTANT)]);
     expect(childKeys(g, k('D1', EXPERT))).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The Team tab's reads: the waiting seat runs, and the question one holds.
+// Shared builders, so the seat is recognised by its `is_user_proxy` flag.
+// ---------------------------------------------------------------------------
+
+describe('waitingSeatRuns', () => {
+  const SEAT = B.HUMAN_SUPPORT;
+  /** @Manager asks the seat Q1 (waiting); the entry point's own run sits beside it. */
+  const asked: AkgenticMessage[] = [
+    B.sent('U1', B.HUMAN, B.MANAGER, null, 1),
+    B.received('U1', B.MANAGER, 2),
+    B.sent('Q1', B.MANAGER, SEAT, 'U1', 3),
+    B.received('Q1', SEAT, 4),
+    B.processed('Q1', SEAT, 5),
+    B.sent('A1', B.MANAGER, B.HUMAN, 'U1', 6),
+    B.received('A1', B.HUMAN, 7),
+    B.processed('A1', B.HUMAN, 8),
+  ];
+
+  it('lists a waiting seat run', () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    expect(waitingSeatRuns(g).map((r) => r.key)).toEqual([runKey('Q1', SEAT.agent_id)]);
+  });
+
+  it('drops the run once the seat has answered it', () => {
+    const g = runGraphFold([...asked, B.sent('R1', SEAT, B.MANAGER, 'Q1', 9)], B.ENTRY);
+    expect(waitingSeatRuns(g)).toEqual([]);
+  });
+
+  it("never lists the entry point's run nor an agent's run", () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    const agents = waitingSeatRuns(g).map((r) => r.agent.agent_id);
+    expect(agents).not.toContain(B.HUMAN.agent_id);
+    expect(agents).not.toContain(B.MANAGER.agent_id);
+    // The entry point's run is a human run, done and not a seat's.
+    expect(runStatus(g, runKey('A1', B.HUMAN.agent_id))).toBe('done');
+  });
+
+  it('returns two waiting runs oldest first', () => {
+    const g = runGraphFold(
+      [
+        ...asked,
+        B.sent('Q2', B.MANAGER, SEAT, 'U1', 9),
+        B.received('Q2', SEAT, 10),
+        B.processed('Q2', SEAT, 11),
+      ],
+      B.ENTRY,
+    );
+    expect(waitingSeatRuns(g).map((r) => r.message_id)).toEqual(['Q1', 'Q2']);
+  });
+});
+
+describe('seatThread', () => {
+  const SEAT = B.HUMAN_SUPPORT;
+  /** @Manager asks the seat Q1, then Q2; the seat answers Q1 with R1. */
+  const asked: AkgenticMessage[] = [
+    B.received('U1', B.MANAGER, 1),
+    B.sent('Q1', B.MANAGER, SEAT, 'U1', 2),
+    B.received('Q1', SEAT, 3),
+    B.processed('Q1', SEAT, 4),
+    B.sent('Q2', B.MANAGER, SEAT, 'U1', 5),
+    B.received('Q2', SEAT, 6),
+    B.processed('Q2', SEAT, 7),
+    B.sent('R1', SEAT, B.MANAGER, 'Q1', 8),
+  ];
+
+  it('lists every question to the seat oldest first, an answered one with its answer', () => {
+    const entries = seatThread(runGraphFold(asked, B.ENTRY), SEAT.agent_id);
+    expect(entries.map((e) => e.messageId)).toEqual(['Q1', 'Q2']);
+    expect(entries.map((e) => e.status)).toEqual(['answered', 'waiting']);
+    expect(entries[0].key).toBe(runKey('Q1', SEAT.agent_id));
+    // The question's INNER id, never its envelope id.
+    expect(entries[0].messageId).not.toBe(B.envId('Q1', SEAT));
+    expect(entries[0].question?.content).toBe('content of Q1');
+    expect(entries[0].answer?.id).toBe('R1');
+    expect(entries[1].answer).toBeNull();
+  });
+
+  it("excludes another seat's questions", () => {
+    const g = runGraphFold(
+      [...asked, B.sent('Q3', B.MANAGER, B.OPERATOR, 'U1', 9), B.received('Q3', B.OPERATOR, 10)],
+      B.ENTRY,
+    );
+    expect(seatThread(g, SEAT.agent_id).map((e) => e.messageId)).toEqual(['Q1', 'Q2']);
+    expect(seatThread(g, B.OPERATOR.agent_id).map((e) => e.messageId)).toEqual(['Q3']);
+  });
+
+  it('keeps the answer key when the question is not in the loaded log', () => {
+    // A replay that starts after the question was asked: the seat's run is
+    // there, the `sent` that carried the question is not.
+    const [entry] = seatThread(runGraphFold([B.received('Q9', SEAT, 1)], B.ENTRY), SEAT.agent_id);
+    expect(entry.question).toBeNull();
+    expect(entry.messageId).toBe('Q9');
+    expect(entry.status).toBe('waiting');
+  });
+
+  it('is empty for a seat with no runs and for an unknown seat', () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    expect(seatThread(g, B.OPERATOR.agent_id)).toEqual([]);
+    expect(seatThread(g, 'nobody')).toEqual([]);
   });
 });

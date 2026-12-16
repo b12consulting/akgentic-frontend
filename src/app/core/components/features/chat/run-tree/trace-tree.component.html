@@ -51,6 +51,7 @@
                   class="node-avatar"
                   [style.background-color]="colourOf(row.node.run.agent)"
                   [class.tinted]="colourOf(row.node.run.agent) !== null"
+                  [class.human]="isHuman(row.node.run.agent)"
                   aria-hidden="true"
                   >{{ initialOf(row.node.run.agent) }}</span
                 >
@@ -157,6 +158,7 @@
                 class="node-avatar"
                 [style.background-color]="colourOf(row.leaf.to)"
                 [class.tinted]="colourOf(row.leaf.to) !== null"
+                [class.human]="isHuman(row.leaf.to)"
                 aria-hidden="true"
                 >{{ initialOf(row.leaf.to) }}</span
               >
@@ -206,6 +208,7 @@
                   class="node-avatar"
                   [style.background-color]="colourOf(row.leaf.recipient)"
                   [class.tinted]="colourOf(row.leaf.recipient) !== null"
+                  [class.human]="isHuman(row.leaf.recipient)"
                   aria-hidden="true"
                   >{{ initialOf(row.leaf.recipient) }}</span
                 >

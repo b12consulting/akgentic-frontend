@@ -27,7 +27,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -101,7 +100,7 @@ describe('classifyRule', () => {
       sender: makeAddress({ name: '@Human', role: 'Human' }),
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
     });
-    expect(classifyRule(msg)).toBe(1);
+    expect(classifyRule(msg, '@Human')).toBe(1);
   });
 
   it('Rule 2: recipient is @Human', () => {
@@ -109,7 +108,7 @@ describe('classifyRule', () => {
       sender: makeAddress({ name: '@Manager', role: 'Manager' }),
       recipient: makeAddress({ name: '@Human', role: 'Human' }),
     });
-    expect(classifyRule(msg)).toBe(2);
+    expect(classifyRule(msg, '@Human')).toBe(2);
   });
 
   it('Rule 3: recipient role is Human but name is not @Human', () => {
@@ -117,7 +116,7 @@ describe('classifyRule', () => {
       sender: makeAddress({ name: '@Agent', role: 'Worker' }),
       recipient: makeAddress({ name: '@OtherHuman', role: 'Human' }),
     });
-    expect(classifyRule(msg)).toBe(3);
+    expect(classifyRule(msg, '@Human')).toBe(3);
   });
 
   it('Rule 4: AI-to-AI (no Human involved)', () => {
@@ -125,7 +124,7 @@ describe('classifyRule', () => {
       sender: makeAddress({ name: '@Worker', role: 'Worker' }),
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
     });
-    expect(classifyRule(msg)).toBe(4);
+    expect(classifyRule(msg, '@Human')).toBe(4);
   });
 
   it('first-match wins: sender @Human takes priority even if recipient is also @Human', () => {
@@ -133,7 +132,7 @@ describe('classifyRule', () => {
       sender: makeAddress({ name: '@Human', role: 'Human' }),
       recipient: makeAddress({ name: '@Human', role: 'Human' }),
     });
-    expect(classifyRule(msg)).toBe(1);
+    expect(classifyRule(msg, '@Human')).toBe(1);
   });
 
   it('Rule 2 takes priority over Rule 3 when recipient name is @Human', () => {
@@ -141,18 +140,18 @@ describe('classifyRule', () => {
       sender: makeAddress({ name: '@Worker', role: 'Worker' }),
       recipient: makeAddress({ name: '@Human', role: 'Human' }),
     });
-    expect(classifyRule(msg)).toBe(2);
+    expect(classifyRule(msg, '@Human')).toBe(2);
   });
 
   // Story 2.6 (AC4) — Rule 5 is checked FIRST
   it('Rule 5: welcome announcement classifies as 5', () => {
-    expect(classifyRule(makeWelcomeSent())).toBe(5);
+    expect(classifyRule(makeWelcomeSent(), '@Human')).toBe(5);
   });
 
   it('Rule 5 is checked first: outer recipient @Human does NOT make it Rule 2', () => {
     // The welcome event's outer recipient is @Human — without the first-match
     // it would classify as Rule 2.
-    expect(classifyRule(makeWelcomeSent())).toBe(5);
+    expect(classifyRule(makeWelcomeSent(), '@Human')).toBe(5);
   });
 
   it('ordinary SentMessage still classifies as Rule 1-4 (Rule 5 unchanged)', () => {
@@ -162,6 +161,7 @@ describe('classifyRule', () => {
           sender: makeAddress({ name: '@Human', role: 'Human' }),
           recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
         }),
+        '@Human',
       ),
     ).toBe(1);
     expect(
@@ -170,6 +170,7 @@ describe('classifyRule', () => {
           sender: makeAddress({ name: '@Worker', role: 'Worker' }),
           recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
         }),
+        '@Human',
       ),
     ).toBe(4);
   });
@@ -343,7 +344,7 @@ describe('classifyMessage', () => {
       sender: makeAddress({ name: '@Human', role: 'Human' }),
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
     });
-    const result: ChatMessage = classifyMessage(msg);
+    const result: ChatMessage = classifyMessage(msg, '@Human');
 
     expect(result.id).toBe('msg-1');
     expect(result.content).toBe('test content');
@@ -360,7 +361,7 @@ describe('classifyMessage', () => {
       sender: makeAddress({ name: '@Worker', role: 'Worker' }),
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
     });
-    const result: ChatMessage = classifyMessage(msg);
+    const result: ChatMessage = classifyMessage(msg, '@Human');
 
     expect(result.rule).toBe(4);
     expect(result.alignment).toBe('left');
@@ -374,7 +375,7 @@ describe('classifyMessage', () => {
       sender: makeAddress({ name: '@Manager', role: 'Manager' }),
       recipient: makeAddress({ name: '@QATester', role: 'Human' }),
     });
-    const result: ChatMessage = classifyMessage(msg);
+    const result: ChatMessage = classifyMessage(msg, '@Human');
 
     expect(result.rule).toBe(3);
     expect(result.alignment).toBe('left');
@@ -387,12 +388,14 @@ describe('classifyMessage', () => {
         sender: makeAddress({ name: '@Human', role: 'Human' }),
         recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
       }),
+      '@Human',
     );
     const r2 = classifyMessage(
       makeSentMessage({
         sender: makeAddress({ name: '@Manager', role: 'Manager' }),
         recipient: makeAddress({ name: '@Human', role: 'Human' }),
       }),
+      '@Human',
     );
     expect(r1.rule).toBe(1);
     expect(r1.collapsed).toBe(false);
@@ -406,7 +409,7 @@ describe('classifyMessage', () => {
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
     });
     msg.message = makeBaseMessage({ content: null });
-    const result = classifyMessage(msg);
+    const result = classifyMessage(msg, '@Human');
     expect(result.content).toBe('');
   });
 
@@ -416,7 +419,7 @@ describe('classifyMessage', () => {
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
       message: makeBaseMessage({ parent_id: 'original-r3-id', content: 'reply' }),
     });
-    const result = classifyMessage(msg);
+    const result = classifyMessage(msg, '@Human');
     expect(result.parent_id).toBe('original-r3-id');
   });
 
@@ -435,7 +438,7 @@ describe('classifyMessage', () => {
     });
     // Force outer id distinct from inner id.
     msg.id = 'msg-outer-42';
-    const result = classifyMessage(msg);
+    const result = classifyMessage(msg, '@Human');
     expect(result.id).toBe('msg-outer-42');
     expect(result.message_id).toBe('msg-inner-42');
   });
@@ -445,7 +448,7 @@ describe('classifyMessage', () => {
       sender: makeAddress({ name: '@Human', role: 'Human' }),
       recipient: makeAddress({ name: '@Manager', role: 'Manager' }),
     });
-    const result = classifyMessage(msg);
+    const result = classifyMessage(msg, '@Human');
     expect(result.parent_id).toBeNull();
   });
 
@@ -453,13 +456,13 @@ describe('classifyMessage', () => {
     const msg = makeSentMessage({
       sender: makeAddress({ name: '@Human', role: 'Human' }),
     });
-    const result = classifyMessage(msg);
+    const result = classifyMessage(msg, '@Human');
     expect(result.timestamp instanceof Date).toBe(true);
   });
 
   // Story 2.6 (AC5) — Rule 5 ChatMessage
   it('Rule 5: builds a ChatMessage with rule 5, left alignment, Rule-4 blue, not collapsed', () => {
-    const result = classifyMessage(makeWelcomeSent());
+    const result = classifyMessage(makeWelcomeSent(), '@Human');
     expect(result.rule).toBe(5);
     expect(result.alignment).toBe('left');
     // Agent turns carry no fill — they sit on the page as a document.
@@ -469,14 +472,14 @@ describe('classifyMessage', () => {
   });
 
   it('Rule 5: sender is taken from the INNER WelcomeMessage.sender, not the outer envelope', () => {
-    const result = classifyMessage(makeWelcomeSent());
+    const result = classifyMessage(makeWelcomeSent(), '@Human');
     // Inner sender is @Orchestrator; outer envelope sender is @ActorSystem.
     expect(result.sender.name).toBe('@Orchestrator');
     expect(result.sender.role).toBe('Orchestrator');
   });
 
   it('Rule 5: content is taken from the inner WelcomeMessage.content', () => {
-    const result = classifyMessage(makeWelcomeSent());
+    const result = classifyMessage(makeWelcomeSent(), '@Human');
     expect(result.content).toBe('Welcome to the agent team !');
   });
 
@@ -489,6 +492,7 @@ describe('classifyMessage', () => {
           sender: makeAddress({ name: '@Inner', role: 'Worker' }),
         }),
       }),
+      '@Human',
     );
     expect(result.sender.name).toBe('@Manager');
   });
@@ -618,8 +622,8 @@ describe('turn fill (conversation surface)', () => {
     const own = makeSentMessage({
       sender: makeAddress({ name: ENTRY_POINT_NAME, role: 'Human' }),
     });
-    expect(classifyMessage(own).rule).toBe(1);
-    expect(classifyMessage(own).color).not.toBe('transparent');
+    expect(classifyMessage(own, '@Human').rule).toBe(1);
+    expect(classifyMessage(own, '@Human').color).not.toBe('transparent');
   });
 
   it('leaves every AGENT turn transparent, so it reads as a document', () => {
@@ -627,14 +631,14 @@ describe('turn fill (conversation surface)', () => {
       sender: makeAddress({ name: '@Manager', role: 'Manager' }),
       recipient: makeAddress({ name: ENTRY_POINT_NAME, role: 'Human' }),
     });
-    expect(classifyMessage(toHuman).rule).toBe(2);
-    expect(classifyMessage(toHuman).color).toBe('transparent');
+    expect(classifyMessage(toHuman, '@Human').rule).toBe(2);
+    expect(classifyMessage(toHuman, '@Human').color).toBe('transparent');
 
     const agentToAgent = makeSentMessage({
       sender: makeAddress({ name: '@Manager', role: 'Manager' }),
       recipient: makeAddress({ name: '@Worker', role: 'Worker' }),
     });
-    expect(classifyMessage(agentToAgent).rule).toBe(4);
-    expect(classifyMessage(agentToAgent).color).toBe('transparent');
+    expect(classifyMessage(agentToAgent, '@Human').rule).toBe(4);
+    expect(classifyMessage(agentToAgent, '@Human').color).toBe('transparent');
   });
 });

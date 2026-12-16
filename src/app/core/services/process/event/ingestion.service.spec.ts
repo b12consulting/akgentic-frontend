@@ -45,6 +45,7 @@ import {
   CLOSED_NOTIFICATION_MODEL,
   EVENT_MESSAGE_MODEL,
 } from '../../../protocol/message.types';
+import { ENTRY_NAME } from '../selectors/entry-name';
 
 /**
  * Story 37-2: `IngestionService` now injects `TeamStatusReactor`, which injects
@@ -105,7 +106,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     agent_id: 'agent-1',
     team_id: 'team-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -138,6 +138,7 @@ describe('IngestionService.init — loadingProcess$ spinner window (Story 4-10)'
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -402,7 +403,6 @@ describe('IngestionService — Story 6.1 (frame-batched log ingestion)', () => {
         agent_id: 'a1',
         team_id: 'team-X',
         squad_id: 's1',
-        user_message: false,
       },
       display_type: 'other',
       content: null,
@@ -418,6 +418,7 @@ describe('IngestionService — Story 6.1 (frame-batched log ingestion)', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -535,7 +536,6 @@ describe('IngestionService — Story 6.1 (frame-batched log ingestion)', () => {
         agent_id: 'agent-X',
         team_id: 'team-X',
         squad_id: 's',
-        user_message: false,
       },
       display_type: 'other',
       content: null,
@@ -554,7 +554,6 @@ describe('IngestionService — Story 6.1 (frame-batched log ingestion)', () => {
         agent_id: 'agent-Y',
         team_id: 'team-X',
         squad_id: 's',
-        user_message: false,
       },
       display_type: 'other',
       content: null,
@@ -784,6 +783,7 @@ describe('IngestionService — commands PerAgentStore (Story 17-3, ADR-014/ADR-0
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -1026,6 +1026,7 @@ describe('IngestionService — registry is the only per-agent owner (Epic 17, AD
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -1150,6 +1151,7 @@ describe('IngestionService — Story 8-2 (persistent disconnect toast)', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -1615,6 +1617,7 @@ describe('IngestionService — state + context PerAgentStore (Story 17-2)', () =
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -1867,6 +1870,7 @@ describe('IngestionService — a member\'s state is fetched on selection (Epic 5
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -2220,6 +2224,7 @@ describe('IngestionService — Story 31-3 (notification toast)', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -2335,6 +2340,7 @@ describe('IngestionService — Story 31-6 (error parity, severity, summary)', ()
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -2510,6 +2516,7 @@ describe('IngestionService — Story 31-4 (closed-notification suppression)', ()
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -2758,6 +2765,7 @@ describe('IngestionService — Story 31-5 (reactive toast removal)', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -3014,6 +3022,7 @@ describe('IngestionService — notification-toast reactor sequencing (Epic 34)',
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -3200,6 +3209,7 @@ describe('IngestionService — init() ordering + self-wiring (Story 34-6)', () =
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -3468,6 +3478,7 @@ describe('IngestionService — Story 35-1 (toasts dispatch from the log)', () =>
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -3692,6 +3703,7 @@ describe('IngestionService — Story 37-2 (team-stopping reactor wiring)', () =>
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -3926,6 +3938,7 @@ describe('IngestionService — Story 58-1 (team-description reactor wiring)', ()
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -4154,6 +4167,7 @@ describe('IngestionService — Story 52-1 (superseded cycles)', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -4412,6 +4426,7 @@ describe('IngestionService — live task board refresh', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -4884,6 +4899,7 @@ describe('IngestionService — a reconnect resyncs, and a wake-up reconnects (St
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -5278,6 +5294,7 @@ describe('IngestionService — an expired session ends the reconnect loop (Story
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,
@@ -5635,6 +5652,7 @@ describe('IngestionService — a frame on a team believed stopped re-reads it (S
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         MessageLogService,
         PerAgentStoreRegistry,
         ProcessStores,

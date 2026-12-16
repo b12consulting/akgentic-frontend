@@ -5,10 +5,6 @@ import {
   inject,
   NgZone,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { TextareaModule } from 'primeng/textarea';
 
 import { Subscription, combineLatest } from 'rxjs';
 
@@ -35,10 +31,11 @@ import { agentColours } from '../../../services/process/selectors/agent-colour';
 import { makeAgentNameUserFriendly } from '../../../shared/util/util';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import {
-  Selectable,
-  SelectionService,
-} from '../../../services/process/ui-state/selection.service';
-import { PendingRequestComponent } from './pending-request/pending-request.component';
+  RunGraphService,
+  waitingSeatRuns,
+} from '../../../services/process/selectors/run-graph.selector';
+import { waitingBySeat } from '../../../services/console/inspector/team-panel/team-members.selector';
+import { SelectionService } from '../../../services/process/ui-state/selection.service';
 import { EmptyStateComponent } from '../../primitives/empty-state/empty-state.component';
 
 echarts.use([
@@ -91,16 +88,51 @@ function humanInk(): string {
   return humanInkCache;
 }
 
+/**
+ * The ring a SEAT with a question waiting wears: the attention tone the Team
+ * tab's waiting card wears. Memoised like the inks above.
+ */
+let attentionInkCache: string | null = null;
+function attentionInk(): string {
+  attentionInkCache ??= readToken('--akg-attention-border');
+  return attentionInkCache;
+}
+
+/**
+ * A waiting seat's label, drawn inside its node and centred: the name, the
+ * count in the Team tab badge's pill, and an empty line matching the name's,
+ * so the count sits on the node's centre and the name above it. The rich text
+ * lives on THIS label only: on the series it re-anchors every plain label by a
+ * measured offset, and the names drift off their nodes. Memoised.
+ */
+let waitingLabelCache: object | null = null;
+function waitingLabel(): object {
+  waitingLabelCache ??= {
+    position: 'inside',
+    align: 'center',
+    rich: {
+      // (40 + the pill's 14) / 2 = 27px: where `top` + `distance` puts every other name.
+      name: { lineHeight: 40 },
+      // Without the label's halo, which would eat the digit.
+      badge: {
+        backgroundColor: readToken('--akg-attention-fg'),
+        color: readToken('--akg-attention-bg'),
+        borderRadius: 7,
+        padding: [2, 5],
+        fontSize: 10,
+        fontWeight: 600,
+        textBorderWidth: 0,
+      },
+    },
+  };
+  return waitingLabelCache;
+}
+
 @Component({
   selector: 'app-team-graph',
   imports: [
     CommonModule,
-    FormsModule,
-    DialogModule,
-    ButtonModule,
-    TextareaModule,
     NgxEchartsDirective,
-    PendingRequestComponent,
     EmptyStateComponent,
   ],
   templateUrl: './team-graph.component.html',
@@ -113,6 +145,7 @@ export class TeamGraphComponent {
   categoryService: CategoryService = inject(CategoryService);
   graphDataService: GraphDataService = inject(GraphDataService);
   selectionService: SelectionService = inject(SelectionService);
+  private readonly runGraph = inject(RunGraphService);
 
   echartsInstance: any;
   graphOptions: EChartsCoreOption = {};
@@ -120,6 +153,8 @@ export class TeamGraphComponent {
   nodes: any[] = [];
   edges: any[] = [];
   categories: any[] = [];
+  /** Waiting questions per seat agent_id: the seat ring, and nothing else. */
+  private waiting: ReadonlyMap<string, number> = new Map();
 
   /**
    * The data slices of `graphOptions`, HELD BY REFERENCE.
@@ -167,7 +202,8 @@ export class TeamGraphComponent {
       this.graphDataService.nodes$,
       this.graphDataService.edges$,
       this.graphDataService.categories$,
-    ]).subscribe(([updatedNodes, updatedEdges, updatedCats]) => {
+      this.runGraph.graph$,
+    ]).subscribe(([updatedNodes, updatedEdges, updatedCats, runGraph]) => {
       // INSIDE THE ZONE, and this is load-bearing rather than defensive.
       //
       // The chart is driven IMPERATIVELY — `updateChart()` hands echarts a new
@@ -189,6 +225,7 @@ export class TeamGraphComponent {
         this.nodes = updatedNodes;
         this.edges = updatedEdges;
         this.categories = updatedCats;
+        this.waiting = waitingBySeat(waitingSeatRuns(runGraph));
         this.updateChart();
         // AND THE TICK HAS TO BE ALLOWED IN. `zone.run` schedules a pass;
         // `markForCheck` is what lets it reach this template. The only parent
@@ -220,12 +257,7 @@ export class TeamGraphComponent {
     // canvas existed is already in the option object, seeded by `updateChart`.
     this.echartsInstance.on('click', (params: any) => {
       if (params.dataType === 'node') {
-        const selectable: Selectable = {
-          type: 'graph-node',
-          data: params.data,
-        };
-
-        this.selectionService.handleSelection(selectable);
+        this.selectionService.handleSelection(params.data);
       }
     });
 
@@ -257,9 +289,11 @@ export class TeamGraphComponent {
     const quiet = readToken('--akg-glyph-quiet');
     const fontFamily = readToken('--akg-font-ui');
 
+    // A waiting seat's count goes in its node: see `waitingLabel`.
     const labelFormatter = (params: any) => {
       const name = makeAgentNameUserFriendly(params.data.actorName);
-      return params.data.humanRequests?.length ? `${name} 🙋 ` : name;
+      const waiting = params.data.waiting;
+      return waiting ? `{name|${name}}\n{badge|${waiting}}\n{name|\u00a0}` : name;
     };
 
     const legend = {
@@ -452,8 +486,8 @@ export class TeamGraphComponent {
     // to restate the '#'-prefix rule inline, which made three copies of it in
     // a codebase whose `actor-kind.ts` opens by warning that a rule written
     // twice is a rule that drifts. `this.nodes` keeps every actor, because it
-    // is also what the empty-state overlay counts — a team of one agent and six tools is not an empty team,
-    // and a human request raised by an agent must still be findable.
+    // is also what the empty-state overlay counts — a team of one agent and six
+    // tools is not an empty team.
     const nodes = (this.nodes || []).filter((n) => !isToolNode(n));
 
     // Edges are keyed on `name` (the agent_id), not on `actorName`. An edge to
@@ -505,14 +539,21 @@ export class TeamGraphComponent {
        * the same red, so the one state you want to notice looked exactly like
        * the one you want to act on. The live accent is what the rest of the
        * console already uses to mean "this is running".
+       *
+       * A SEAT WITH A QUESTION WAITING is ringed in the attention tone instead,
+       * as its Team tab card is; it wins over working (a seat never thinks).
        */
-      const ring = n.thinking
-        ? { borderColor: live, borderWidth: 3 }
-        : undefined;
+      const waiting = this.waiting.get(n.name);
+      const ring = waiting
+        ? { borderColor: attentionInk(), borderWidth: 3 }
+        : n.thinking
+          ? { borderColor: live, borderWidth: 3 }
+          : undefined;
+      const base = waiting ? { ...n, waiting, label: waitingLabel() } : n;
       if (signal || !own) {
-        return ring ? { ...n, itemStyle: { ...(n.itemStyle || {}), ...ring } } : n;
+        return ring ? { ...base, itemStyle: { ...(n.itemStyle || {}), ...ring } } : base;
       }
-      return { ...n, itemStyle: { ...(n.itemStyle || {}), color: own, ...ring } };
+      return { ...base, itemStyle: { ...(n.itemStyle || {}), color: own, ...ring } };
     });
 
     const categories = this.categories || [];

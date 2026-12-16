@@ -1,11 +1,3 @@
-import { SentMessage } from '../../../protocol/message.types';
-
-export interface ChatMessageInterface {
-  name: string;
-  actorName: string;
-  humanRequests?: SentMessage[];
-}
-
 export interface NodeInterface {
   name: string;
   role: string;
@@ -14,9 +6,19 @@ export interface NodeInterface {
   squadId: string;
   symbol: string;
   category: number;
-  userMessage: boolean;
+  /**
+   * Stamped by the graph fold from `isHuman(sender)`: this node is a user
+   * proxy — a human seat or the entry point — whatever its catalog role.
+   * Read through `isHumanNode`, never re-derived from `role`.
+   */
+  isUserProxy: boolean;
+  /**
+   * Stamped by the graph fold: this node is the team's entry point (a human
+   * that is not a seat, against the fold's `entryName`). Read through
+   * `isSeatNode` / `defaultRecipientName`, never by comparing a name.
+   */
+  isEntryPoint: boolean;
   itemStyle?: any;
-  humanRequests?: SentMessage[];
   errorMessage?: string;
   /**
    * IS THIS AGENT WORKING RIGHT NOW?

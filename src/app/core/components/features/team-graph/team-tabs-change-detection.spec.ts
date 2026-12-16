@@ -1,6 +1,6 @@
 import { Component, DoCheck, NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { TeamTabsComponent } from './team-tabs.component';
 import { TeamGraphComponent } from './team-graph.component';
@@ -9,6 +9,10 @@ import { AkgentService } from '../../../services/akgent.service';
 import { CategoryService } from '../../../services/category.service';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import { SelectionService } from '../../../services/process/ui-state/selection.service';
+import {
+  EMPTY_RUN_GRAPH,
+  RunGraphService,
+} from '../../../services/process/selectors/run-graph.selector';
 import { NodeInterface } from '../../../services/process/models/types';
 import { provideTranslateTesting } from '../../../../../testing/i18n-testing';
 
@@ -64,7 +68,8 @@ describe('The hierarchy pane, mounted the way production mounts it', () => {
       actorName: name,
       parentId: '',
       squadId: 's1',
-      userMessage: false,
+      isUserProxy: false,
+      isEntryPoint: false,
       symbol: 'roundRect',
       category: 0,
     } as NodeInterface;
@@ -100,11 +105,9 @@ describe('The hierarchy pane, mounted the way production mounts it', () => {
           provide: SelectionService,
           useValue: {
             handleSelection: jasmine.createSpy('handleSelection'),
-            userRequest$: new BehaviorSubject<unknown>(null),
-            modalVisible$: new BehaviorSubject<boolean>(false),
-            onSave: jasmine.createSpy('onSave'),
           },
         },
+        { provide: RunGraphService, useValue: { graph$: of(EMPTY_RUN_GRAPH) } },
         { provide: ApiService, useValue: {} },
         {
           provide: AkgentService,

@@ -79,6 +79,20 @@ export class InspectorTabsComponent {
   @Output() modeChange = new EventEmitter<string>();
 
   /**
+   * A count to draw on a tab's icon, by tab `value` — the Team tab's waiting
+   * seat questions. A count of `0`, or no entry at all, draws nothing. An
+   * input rather than a field on `VisualizationOption`: the option set is
+   * static per deployment, the count is live per team, and the host that owns
+   * both binds this.
+   */
+  @Input() badges: Readonly<Record<string, number>> = {};
+
+  /** The badge count for one tab: `0` when it has none. */
+  badgeCount(value: string): number {
+    return this.badges[value] ?? 0;
+  }
+
+  /**
    * The rendered tab buttons, in `options` order, so keyboard navigation can
    * move focus as well as selection.
    *

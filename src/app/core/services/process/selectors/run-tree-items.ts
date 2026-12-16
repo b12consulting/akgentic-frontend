@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { map, Observable, shareReplay, zip } from 'rxjs';
 
 import { ActorAddress } from '../../../protocol/message.types';
-import { HUMAN_ROLE } from './actor-kind';
+import { isHuman } from './actor-kind';
 import { ChatMessage } from './chat-message.model';
 import { ChatService } from './chat.selector';
 import { DaySeparator, daySeparatorsFor } from './day-separator';
@@ -93,14 +93,14 @@ type PlacedItem = Exclude<RunTreeItem, { kind: 'day' }>;
 const YOUR_FILL = 'var(--akg-surface)';
 
 /**
- * Whether `m` is a message YOU wrote: a Human-ROLE sender (never the `@Human`
- * name — Send-as and multi-human teams, Trap 3) that is not a seat answering a
+ * Whether `m` is a message YOU wrote: a human sender (`isHuman`, never the
+ * entry point's name — Send-as and multi-human teams, Trap 3) that is not a seat answering a
  * question put to it. This is `opensTrace` from the fold, seen from the bubble,
  * so a message is yours exactly when its runs are trace roots.
  */
 export function isYourMessage(m: ChatMessage, graph: RunGraph): boolean {
   if (m.rule === 5 || m.rule === 6 || m.rule === 7) return false;
-  if (m.sender?.role !== HUMAN_ROLE) return false;
+  if (!m.sender || !isHuman(m.sender)) return false;
   if (m.parent_id === null) return true;
   const parent = graph.runs.get(runKey(m.parent_id, m.sender.agent_id));
   return parent === undefined || !isHumanSeat(parent);
@@ -148,8 +148,8 @@ function triggerKind(
   root: RunKey,
   trigger: ActorAddress,
 ): Provenance['trigger'] {
-  if (trigger.role !== HUMAN_ROLE) return 'reply';
-  // A Human-role trigger either opened the trace (yours) or is a seat's
+  if (!isHuman(trigger)) return 'reply';
+  // A human trigger either opened the trace (yours) or is a seat's
   // answer, which continues the asker's trace (ADR-037 §D3).
   return key === root ? 'yourMessage' : 'answer';
 }
@@ -237,7 +237,7 @@ function otherGroup(m: ChatMessage, graph: RunGraph): Group {
 function orphanGroups(graph: RunGraph, yours: ReadonlySet<string>): Group[] {
   const out: Group[] = [];
   for (const run of graph.runs.values()) {
-    if (yours.has(run.message_id) || run.agent.role === HUMAN_ROLE) continue;
+    if (yours.has(run.message_id) || isHuman(run.agent)) continue;
     if (traceRootOf(graph, run.key) !== run.key) continue;
     const item: TraceItem = {
       kind: 'trace',
@@ -316,8 +316,10 @@ export interface RunTreeState {
  * once per log emission, so `combineLatest` would emit twice per change and the
  * first emission would pair the new messages with the OLD graph. A message
  * picked up in the same frame it was echoed would then render in the tail for
- * one pass and jump, breaking the pin. Both are `log$.pipe(map, shareReplay(1))`,
- * so `zip` pairs the two folds of one emission.
+ * one pass and jump, breaking the pin. Both are
+ * `combineLatest([log$, entryName$]).pipe(map, shareReplay(1))`, composed
+ * identically, so each emits once per log emission AND once per entry-name
+ * change, and `zip` pairs the two folds of one emission.
  *
  * REF-COUNTED: the view is rebuilt on every log emission, so `state$` stops
  * when its last subscriber leaves rather than folding for nobody. A later

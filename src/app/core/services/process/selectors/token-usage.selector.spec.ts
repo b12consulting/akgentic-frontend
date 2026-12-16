@@ -38,7 +38,6 @@ function sender(agentId: string) {
     name: '@' + agentId,
     role: 'Worker',
     squad_id: 's1',
-    user_message: false,
   };
 }
 

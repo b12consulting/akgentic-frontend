@@ -243,8 +243,8 @@ module.exports = tseslint.config(
             //
             // The six `svc-*` sub-types are listed explicitly because they are
             // distinct element types from `services`, and features inject them
-            // directly — `pending-request` alone takes `SelectionService` from
-            // `svc-ui-state` and `GraphDataService` from `svc-selectors`.
+            // directly — `seat-answer-dialog` takes `SelectionService` from
+            // `svc-ui-state` and `RunGraphService` from `svc-selectors`.
             //
             // WHAT THIS RULE DOES AND DOES NOT CATCH, because the difference
             // matters. It forbids a feature from importing `ui/`. It does NOT

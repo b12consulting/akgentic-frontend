@@ -6,6 +6,7 @@ import {
   ProcessedMessage,
   ReceivedMessage,
   SentMessage,
+  StartMessage,
 } from '../app/core/protocol/message.types';
 
 /**
@@ -30,16 +31,29 @@ export function at(n: number): Date {
   return new Date(ts(n));
 }
 
-export function addr(name: string, role: string, agentId: string): ActorAddress {
+/**
+ * An address. `isUserProxy` is written as `is_user_proxy` ONLY when given: an
+ * address built without it has no key at all, like a log recorded before the
+ * flag existed, so `HUMAN` / `SUPPORT` keep exercising the role fallback.
+ */
+export function addr(
+  name: string,
+  role: string,
+  agentId: string,
+  isUserProxy?: boolean,
+): ActorAddress {
   return {
     __actor_address__: true,
     name,
     role,
     agent_id: agentId,
     squad_id: 'squad-1',
-    user_message: false,
+    ...(isUserProxy === undefined ? {} : { is_user_proxy: isUserProxy }),
   };
 }
+
+/** The entry-point name every fold is given unless a spec says otherwise. */
+export const ENTRY = '@Human';
 
 export const HUMAN = addr('@Human', 'Human', 'human-id');
 export const MANAGER = addr('@Manager', 'Manager', 'manager-id');
@@ -47,6 +61,10 @@ export const EXPERT = addr('@Expert', 'Expert', 'expert-id');
 export const ASSISTANT = addr('@Assistant', 'Assistant', 'assistant-id');
 /** A human seat: Human role, not the entry point. */
 export const SUPPORT = addr('@Support', 'Human', 'support-id');
+/** A human seat with a CUSTOM catalog role, recognised only by the flag. */
+export const HUMAN_SUPPORT = addr('@HumanSupport', 'HumanSupport', 'human-support-id', true);
+/** An entry point that is not `@Human`: a user proxy the team names `@Operator`. */
+export const OPERATOR = addr('@Operator', 'Operator', 'operator-id', true);
 const SYSTEM = addr('@ActorSystem', 'ActorSystem', 'system-id');
 const ORCHESTRATOR = addr('@Orchestrator', 'Orchestrator', 'orchestrator-id');
 
@@ -89,6 +107,28 @@ export function sent(
       __model__: `${ORCH}.UserMessage`,
     },
     recipient: to,
+  };
+}
+
+/** The `StartMessage` an actor announces itself with — what the graph fold
+ *  builds its node from. */
+export function started(
+  agent: ActorAddress,
+  t: number,
+  parent: ActorAddress | null = null,
+): StartMessage {
+  return {
+    ...envelope(`start-${agent.agent_id}`, agent, null, t),
+    __model__: 'akgentic.core.messages.orchestrator.StartMessage',
+    config: {
+      name: agent.name,
+      role: agent.role,
+      user_id: 'user-1',
+      user_email: 'user@example.com',
+      squad_id: agent.squad_id,
+      orchestrator: ORCHESTRATOR,
+    },
+    parent,
   };
 }
 

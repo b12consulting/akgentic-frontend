@@ -1,5 +1,5 @@
 import { ActorAddress } from '../../../protocol/message.types';
-import { HUMAN_ROLE } from './actor-kind';
+import { isHuman } from './actor-kind';
 import {
   descendants,
   isHumanSeat,
@@ -41,10 +41,11 @@ export interface TraceSummary {
   activeTool: string | null;
 }
 
-/** `@Human` receiving a message opens a run of its own. It is a view rule, not
- *  a fold rule, that such a run is never counted or drawn (ADR-037 §D5). */
+/** The entry point receiving a message opens a run of its own. It is a view
+ *  rule, not a fold rule, that such a run is never counted or drawn (ADR-037
+ *  §D5). A human run the fold did not stamp a seat. */
 export function isEntryPointRun(run: Run): boolean {
-  return run.agent.role === HUMAN_ROLE && !isHumanSeat(run);
+  return isHuman(run.agent) && !run.seat;
 }
 
 /** The runs a trace card counts: the root and every descendant still in its

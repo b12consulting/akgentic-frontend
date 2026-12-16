@@ -36,7 +36,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -146,6 +145,7 @@ function answerTo(recipient: ActorAddress, content = 'the answer'): ChatMessage 
       recipient,
       message: makeBaseMessage({ sender: AGENT, content }),
     }),
+    '@Human',
   );
 }
 
@@ -181,6 +181,7 @@ describe('isRateable', () => {
             content: 'what is the status?',
           }),
         }),
+        '@Human',
       );
       expect(msg.rule).toBe(1);
       expect(isRateable(msg)).toBe(false);
@@ -196,6 +197,7 @@ describe('isRateable', () => {
             content: '# A long, considered, markdown-formatted prompt',
           }),
         }),
+        '@Human',
       );
       expect(isRateable(msg)).toBe(false);
     });
@@ -203,7 +205,7 @@ describe('isRateable', () => {
 
   describe('FR4 — a system announcement is not rateable', () => {
     it('refuses the welcome announcement (rule 5)', () => {
-      const msg = classifyMessage(makeWelcomeSent());
+      const msg = classifyMessage(makeWelcomeSent(), '@Human');
       expect(msg.rule).toBe(5);
       expect(isRateable(msg)).toBe(false);
     });
@@ -213,7 +215,7 @@ describe('isRateable', () => {
       // would classify it as a rateable rule 2 without the first-match order.
       const welcome = makeWelcomeSent();
       expect(welcome.recipient.name).toBe('@Human');
-      expect(isRateable(classifyMessage(welcome))).toBe(false);
+      expect(isRateable(classifyMessage(welcome, '@Human'))).toBe(false);
     });
   });
 
@@ -298,6 +300,7 @@ describe('isRateable', () => {
           recipient: AGENT,
           message: makeBaseMessage({ sender: HUMAN, content: 'hi' }),
         }),
+        '@Human',
       );
       expect(
         isRateable({

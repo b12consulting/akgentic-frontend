@@ -16,9 +16,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
 import { DisplayActorNamePipe } from '../../../../shared/util/util';
-import { ApiService } from '../../../../platform/http/api.service';
 import { ContextService } from '../../../../platform/context/context.service';
-import { ActorAddress } from '../../../../protocol/message.types';
 import { CategoryService } from '../../../../services/category.service';
 import { IngestionService } from '../../../../services/process/event/ingestion.service';
 import { defaultRecipientName } from '../../../../services/process/selectors/actor-kind';
@@ -27,10 +25,7 @@ import {
   agentColours,
   NO_AGENT_COLOURS,
 } from '../../../../services/process/selectors/agent-colour';
-import {
-  ChatMessage,
-  ENTRY_POINT_NAME,
-} from '../../../../services/process/selectors/chat-message.model';
+import { ChatMessage } from '../../../../services/process/selectors/chat-message.model';
 import { ChatService } from '../../../../services/process/selectors/chat.selector';
 import { GraphDataService } from '../../../../services/process/selectors/graph.selector';
 import { isRateable } from '../../../../services/process/selectors/rateable';
@@ -38,8 +33,6 @@ import {
   EMPTY_RUN_GRAPH,
   RunGraph,
   RunKey,
-  RunMessage,
-  runStatus,
 } from '../../../../services/process/selectors/run-graph.selector';
 import {
   isYourMessage,
@@ -57,11 +50,11 @@ import {
   RunSelectionOrigin,
   RunSelectionState,
 } from '../../../../services/process/ui-state/run-selection';
+import { SelectionService } from '../../../../services/process/ui-state/selection.service';
 import { TraceFoldState } from '../../../../services/process/ui-state/trace-fold-state';
 import { ChatMessageComponent } from '../message/chat-message.component';
 import { FeedbackComponent } from '../message/feedback.component';
 import { ProcessUserInputComponent } from '../user-input/user-input.component';
-import { SeatAnswer, SeatAnswerDialogComponent } from './seat-answer-dialog.component';
 import { TraceCardComponent } from './trace-card.component';
 import { TranscriptScroll } from './transcript-scroll';
 
@@ -95,7 +88,6 @@ const FLASH_MS = 1200;
     DisplayActorNamePipe,
     FeedbackComponent,
     ProcessUserInputComponent,
-    SeatAnswerDialogComponent,
     TraceCardComponent,
     TranslatePipe,
   ],
@@ -118,7 +110,7 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   private readonly runTree: RunTreeService = inject(RunTreeService);
   private readonly ingestionService: IngestionService = inject(IngestionService);
   private readonly contextService: ContextService = inject(ContextService);
-  private readonly apiService: ApiService = inject(ApiService);
+  private readonly selection: SelectionService = inject(SelectionService);
   private readonly graphDataService: GraphDataService = inject(GraphDataService);
   private readonly categoryService: CategoryService = inject(CategoryService);
 
@@ -144,15 +136,6 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   readonly flashingRun = signal<RunKey | null>(null);
   private nodeFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // --- answering a seat from the tree --------------------------------------
-  answerVisible = false;
-  answerSeat: ActorAddress | null = null;
-  answerQuestion: RunMessage | null = null;
-  /** The question's inner id, the key the answer is posted under. */
-  answerMessageId: string | null = null;
-  /** The seat run the open dialog answers, so an answer that lands from
-   *  elsewhere closes it. */
-  private answerKey: RunKey | null = null;
   private view: RunTreeView = { timeline: [], tail: [], tailNotes: new Map() };
   /** Rule-6 markers the person reading opened; re-applied to each emission's copies. */
   private expandedMarkers = new Set<string>();
@@ -196,7 +179,7 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   private subscribeRoster(): void {
     this.subscriptions.add(
       this.graphDataService.nodes$.subscribe((nodes) => {
-        this.defaultRecipient = defaultRecipientName(nodes, ENTRY_POINT_NAME);
+        this.defaultRecipient = defaultRecipientName(nodes);
         this.agentColours = agentColours(nodes, this.categoryService.COLORS);
       }),
     );
@@ -213,7 +196,6 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
     this.beforeYours = this.buildBeforeYours();
     this.cards = this.buildCards(state);
     this.bubbleIds = this.buildBubbleIds(state.view);
-    this.closeAnsweredDialog();
     this.scroll.onEmission(this.latestYoursId(), this.messageRowCount());
   }
 
@@ -373,39 +355,13 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   // The tree's outputs
   // ---------------------------------------------------------------------------
 
-  /** A waiting seat's Answer button: the seat, the answer key and, when the
-   *  log holds it, the question. A seat run's `message_id` IS the question's
-   *  inner id (ADR-037 §D4), so a replay that starts after the question was
-   *  asked can still answer it: the dialog then says the question is not in
-   *  the loaded log. */
+  /** A waiting seat's Answer button opens that seat's dialog, which lists
+   *  every question sent to it, on this one. */
   onAnswer(key: RunKey): void {
     const run = this.graph.runs.get(key);
-    if (run === undefined || runStatus(this.graph, key) !== 'waiting') return;
-    this.answerKey = key;
-    this.answerSeat = run.agent;
-    this.answerMessageId = run.message_id;
-    this.answerQuestion = this.graph.messages.get(run.message_id) ?? null;
-    this.answerVisible = true;
-  }
-
-  /** A seat answered from elsewhere (another tab) while its
-   *  dialog is open: close it, so a second answer is never posted. */
-  private closeAnsweredDialog(): void {
-    if (!this.answerVisible || this.answerKey === null) return;
-    if (runStatus(this.graph, this.answerKey) !== 'waiting') this.answerVisible = false;
-  }
-
-  /** Keyed by the question's inner id. Nothing is inserted: the node turns
-   *  `answered` when the seat's reply arrives on the log. */
-  onSeatAnswer(answer: SeatAnswer): void {
-    this.answerVisible = false;
-    this.apiService
-      .processHumanInput(this.processId, answer.content, answer.messageId)
-      .catch((err) => console.error('Failed to send human input:', err));
-  }
-
-  onAnswerVisibleChange(visible: boolean): void {
-    this.answerVisible = visible;
+    if (!run) return;
+    const { agent_id, name } = run.agent;
+    this.selection.openSeat({ agent_id, name, question: key });
   }
 
   onHumanRowHover(bubble: string | null): void {

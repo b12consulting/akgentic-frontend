@@ -1,6 +1,5 @@
 import { ActorAddress } from '../../../protocol/message.types';
-import { HUMAN_ROLE } from './actor-kind';
-import { ENTRY_POINT_NAME } from './chat-message.model';
+import { isHuman } from './actor-kind';
 import {
   ancestors,
   childKeys,
@@ -200,15 +199,10 @@ export function seatRevealKeys(graph: RunGraph, root: RunKey): RunKey[] {
 // The tree
 // ---------------------------------------------------------------------------
 
-/** The address is the entry point — "you". */
-export function isEntryPoint(address: ActorAddress): boolean {
-  return address.role === HUMAN_ROLE && address.name === ENTRY_POINT_NAME;
-}
-
 /** `yours` for a message you wrote, `answer` for a seat's answer, `reply`
  *  otherwise — `isYourMessage`'s rule, read from the graph. */
 function joinPhrase(graph: RunGraph, message: RunMessage): JoinPhrase {
-  if (message.sender.role !== HUMAN_ROLE) return 'reply';
+  if (!isHuman(message.sender)) return 'reply';
   if (message.parent_id === null) return 'yours';
   const parent = graph.runs.get(runKey(message.parent_id, message.sender.agent_id));
   return parent !== undefined && isHumanSeat(parent) ? 'answer' : 'yours';
@@ -228,7 +222,8 @@ function sentChild(
 ): TraceTreeChild | null {
   const { graph, root } = walk;
   const message = graph.messages.get(step.message_id);
-  if (isEntryPoint(step.recipient)) {
+  // The fold stamped whether the recipient is the entry point — "you".
+  if (step.to_entry_point) {
     return {
       kind: 'human',
       messageId: step.message_id,

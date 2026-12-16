@@ -34,7 +34,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -54,6 +53,7 @@ function makeChatMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
     color: 'transparent',
     collapsed: false,
     label: '@Manager ⇒ You',
+    to_entry_point: true,
     ...overrides,
   };
 }

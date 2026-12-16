@@ -64,6 +64,7 @@
     (swapSides)="onSwapPanes()"
     [options]="(visualizationOptions$ | async) ?? []"
     [mode]="currentVisualizationMode"
+    [badges]="(inspectorBadges$ | async) ?? {}"
     (modeChange)="setVisualizationMode($event)"
   >
     <!--
@@ -111,9 +112,7 @@
         [attr.inert]="isHidden('team') ? '' : null"
         [class.moved-offscreen]="isHidden('team')"
       >
-        <app-team-panel
-          (memberSelected)="onMemberSelected($event)"
-        ></app-team-panel>
+        <app-team-panel (memberSelected)="onMemberSelected($event)"></app-team-panel>
       </div>
 
       <div
@@ -187,3 +186,6 @@
     </div>
   </app-inspector>
 </div>
+<!-- One seat dialog for the whole console: every surface opens it through
+     `SelectionService.openSeat`. -->
+<app-seat-answer-dialog />

@@ -39,7 +39,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -59,6 +58,7 @@ function makeChatMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
     color: '#9ebbcb',
     collapsed: false,
     label: 'Manager [Manager]',
+    to_entry_point: true,
     ...overrides,
   };
 }
@@ -895,13 +895,18 @@ describe('ChatMessageComponent', () => {
    * reads by the fourth one, which would cost precisely the turns it exists for.
    */
   describe('the recipient on the user\'s own turn', () => {
-    function ownTurnTo(recipient: string, theDefault: string | null): void {
+    function ownTurnTo(
+      recipient: string,
+      theDefault: string | null,
+      toEntryPoint = false,
+    ): void {
       fixture.componentRef.setInput(
         'message',
         makeChatMessage({
           rule: 1,
           alignment: 'right',
           recipient: makeAddress({ name: recipient }),
+          to_entry_point: toEntryPoint,
         }),
       );
       fixture.componentRef.setInput('defaultRecipient', theDefault);
@@ -931,8 +936,18 @@ describe('ChatMessageComponent', () => {
     });
 
     it('says nothing on the entry point itself', () => {
-      ownTurnTo('@Human', '@Manager');
+      ownTurnTo('@Human', '@Manager', true);
       expect(shown()).toBeNull();
+    });
+
+    /** The chat fold's stamp decides, never the `@Human` name: a team whose
+     *  entry point is `@Operator` keeps the same silence, and `@Human` there is
+     *  a seat worth naming. */
+    it('reads the stamp, not the name, for a non-@Human entry point', () => {
+      ownTurnTo('@Operator', '@Manager', true);
+      expect(shown()).toBeNull();
+      ownTurnTo('@Human', '@Manager', false);
+      expect(shown()).toContain('@Human');
     });
 
     /** An agent's turn already names its speaker in the header; a second

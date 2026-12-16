@@ -54,7 +54,7 @@ describe('TraceTreeComponent', () => {
   }
 
   function render(log: AkgenticMessage[], root: RunKey = ROOT): HTMLElement {
-    fixture.componentRef.setInput('graph', runGraphFold(log));
+    fixture.componentRef.setInput('graph', runGraphFold(log, '@Human'));
     fixture.componentRef.setInput('root', root);
     fixture.detectChanges();
     return host();
@@ -265,7 +265,7 @@ describe('TraceTreeComponent', () => {
     ];
     render(log, k('M', MANAGER));
     const lead = TestBed.createComponent(TraceTreeComponent);
-    lead.componentRef.setInput('graph', runGraphFold(log));
+    lead.componentRef.setInput('graph', runGraphFold(log, '@Human'));
     lead.componentRef.setInput('root', k('M', LEAD));
     lead.detectChanges();
 
@@ -328,7 +328,7 @@ describe('TraceTreeComponent', () => {
     expect(host().querySelector('.tree-node--selected')).toBeNull();
     expect(host().querySelector('[aria-current]')).toBeNull();
 
-    TestBed.inject(RunSelectionState).select(runGraphFold(CASE_2), k('De', EXPERT), 'tree');
+    TestBed.inject(RunSelectionState).select(runGraphFold(CASE_2, '@Human'), k('De', EXPERT), 'tree');
     fixture.detectChanges();
     const selected = [...host().querySelectorAll('.tree-node--selected')];
     expect(selected.map((n) => n.getAttribute('data-run-key'))).toEqual([k('De', EXPERT)]);

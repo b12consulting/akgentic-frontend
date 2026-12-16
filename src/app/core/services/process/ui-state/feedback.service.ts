@@ -1,8 +1,9 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { ConfigService } from '../../../platform/config/config.service';
 import { ChatMessage } from '../selectors/chat-message.model';
 import { chatFold } from '../selectors/chat.selector';
+import { ENTRY_NAME } from '../selectors/entry-name';
 import { FetchService, HttpError } from '../../../platform/http/fetch.service';
 import { MessageLogService } from '../event/message-log.service';
 
@@ -23,13 +24,22 @@ export class FeedbackService {
   fetchService: FetchService = inject(FetchService);
   private readonly log: MessageLogService = inject(MessageLogService);
   private config = inject(ConfigService);
+  /** The open team's entry point, kept current for the synchronous snapshot
+   *  below. `ENTRY_NAME` replays its value at subscription, so the constructor
+   *  assigns it before any method can run. */
+  private entryName!: string;
+
+  constructor() {
+    const sub = inject(ENTRY_NAME).subscribe((name) => (this.entryName = name));
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
 
   /** Snapshot of the current derived chat message list via `chatFold` over
-   *  the unified message log. Replaces the pre-refactor
-   *  `chatService.messages$.value` access — the selector is now read-only
-   *  (Story 6.3). */
+   *  the unified message log, against the team's current entry point. Replaces
+   *  the pre-refactor `chatService.messages$.value` access — the selector is
+   *  now read-only (Story 6.3). */
   private currentMessages(): ChatMessage[] {
-    return chatFold(this.log.snapshot()).messages;
+    return chatFold(this.log.snapshot(), this.entryName).messages;
   }
 
   feedbacks$: BehaviorSubject<Feedback[]> = new BehaviorSubject<Feedback[]>([]);

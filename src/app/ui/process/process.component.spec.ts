@@ -24,8 +24,21 @@ import { IngestionService } from '../../core/services/process/event/ingestion.se
 import { SelectionService } from '../../core/services/process/ui-state/selection.service';
 import { RunSelectionState } from '../../core/services/process/ui-state/run-selection';
 import { TraceFoldState } from '../../core/services/process/ui-state/trace-fold-state';
-import { RunGraph, runGraphFold, runKey } from '../../core/services/process/selectors/run-graph.selector';
-import { HUMAN, MANAGER, received, sent } from '../../../testing/run-log-builders';
+import {
+  RunGraph,
+  runGraphFold,
+  RunGraphService,
+  runKey,
+} from '../../core/services/process/selectors/run-graph.selector';
+import { ENTRY_NAME } from '../../core/services/process/selectors/entry-name';
+import {
+  HUMAN,
+  HUMAN_SUPPORT,
+  MANAGER,
+  processed,
+  received,
+  sent,
+} from '../../../testing/run-log-builders';
 import {
   KG_ACTOR_NAME,
   ToolPresenceService,
@@ -74,7 +87,6 @@ function baseSender(name: string) {
     name,
     role: 'Tool',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -124,7 +136,6 @@ function makeWorkspaceAttached(id: string, agentName: string): EventMessage {
       role: 'Orchestrator',
       team_id: 'team-1',
       squad_id: 's1',
-      user_message: false,
     },
     display_type: 'other',
     content: null,
@@ -189,6 +200,7 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
 
     const selectionService = {
       handleSelection: jasmine.createSpy('handleSelection'),
+      closeSeat: () => undefined,
     };
 
     const feedbackService = {};
@@ -218,6 +230,9 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
         // pipeline so the unit test exercises the same path the production
         // code will on home→process navigation.
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -273,6 +288,34 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  /**
+   * Epic 66: the Team tab's badge counts the seat questions waiting for an
+   * answer, read from the run graph, and reaches `<app-inspector [badges]>`.
+   */
+  it('(Epic 66) binds the waiting seat questions as the Team tab badge', () => {
+    // The inspector is a custom element under this fixture's schema, so the
+    // binding lands as a DOM property.
+    const inspector = (): { badges?: Readonly<Record<string, number>> } =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-inspector') as unknown as {
+        badges?: Readonly<Record<string, number>>;
+      };
+    expect(inspector().badges).toEqual({ team: 0, hierarchy: 0 });
+
+    log.appendAll([
+      received('U1', MANAGER, 1),
+      sent('Q1', MANAGER, HUMAN_SUPPORT, 'U1', 2),
+      received('Q1', HUMAN_SUPPORT, 3),
+      processed('Q1', HUMAN_SUPPORT, 4),
+    ]);
+    fixture.detectChanges();
+    expect(inspector().badges).toEqual({ team: 1, hierarchy: 1 });
+
+    // The seat's reply lands on the log: the count drops.
+    log.appendAll([sent('R1', HUMAN_SUPPORT, MANAGER, 'Q1', 5)]);
+    fixture.detectChanges();
+    expect(inspector().badges).toEqual({ team: 0, hierarchy: 0 });
   });
 
   /**
@@ -461,14 +504,33 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
 
     component.onMemberSelected('agent-7');
 
-    // The same `Selectable` the team tree builds. Two surfaces that select a
-    // member must select it identically, or the Member tab and the tree
+    // The node itself, as the graph's click hands it. Two surfaces that select
+    // a member must select it identically, or the Member tab and the graph
     // disagree about who is showing.
-    expect(selection.handleSelection).toHaveBeenCalledOnceWith({
-      type: 'tree-node',
-      data: node,
-    });
+    expect(selection.handleSelection).toHaveBeenCalledOnceWith(node);
     expect(component.currentVisualizationMode).toBe('member');
+  });
+
+  it("a seat's card hands its node to the selection and leaves the inspector where it is", () => {
+    type GraphNodeStub = Pick<NodeInterface, 'name' | 'actorName' | 'isUserProxy' | 'isEntryPoint'>;
+    const graph = TestBed.inject(GraphDataService) as unknown as {
+      nodes$: BehaviorSubject<GraphNodeStub[]>;
+    };
+    const seat: GraphNodeStub = {
+      name: 'support-id',
+      actorName: '@Support',
+      isUserProxy: true,
+      isEntryPoint: false,
+    };
+    graph.nodes$.next([seat]);
+    const selection = TestBed.inject(
+      SelectionService,
+    ) as unknown as { handleSelection: jasmine.Spy };
+
+    component.onMemberSelected('support-id');
+
+    expect(selection.handleSelection).toHaveBeenCalledOnceWith(seat);
+    expect(component.currentVisualizationMode).toBe('team');
   });
 
   it('(Epic 56) drops a member selection whose agent is no longer on the team', () => {
@@ -679,7 +741,10 @@ describe('ProcessComponent (Story 10-2 — single-fetch navigation)', () => {
 
     const chatService = {};
 
-    const selectionService = { handleSelection: jasmine.createSpy('handleSelection') };
+    const selectionService = {
+      handleSelection: jasmine.createSpy('handleSelection'),
+      closeSeat: () => undefined,
+    };
     const feedbackService = {};
     const viewService = {
       isRightColumnCollapsed$: new BehaviorSubject<boolean>(false),
@@ -697,6 +762,9 @@ describe('ProcessComponent (Story 10-2 — single-fetch navigation)', () => {
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -830,6 +898,9 @@ describe('ProcessComponent (Story 52-1 — team id as an input)', () => {
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -848,7 +919,10 @@ describe('ProcessComponent (Story 52-1 — team id as an input)', () => {
           },
         },
         { provide: ChatService, useValue: {} },
-        { provide: SelectionService, useValue: { handleSelection: () => undefined } },
+        {
+          provide: SelectionService,
+          useValue: { handleSelection: () => undefined, closeSeat: () => undefined },
+        },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
         RunSelectionState,
@@ -1126,6 +1200,9 @@ describe('ProcessComponent (R3 — arrangeable, resizable panes)', () => {
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -1163,7 +1240,10 @@ describe('ProcessComponent (R3 — arrangeable, resizable panes)', () => {
           },
         },
         { provide: ChatService, useValue: {} },
-        { provide: SelectionService, useValue: { handleSelection: () => undefined } },
+        {
+          provide: SelectionService,
+          useValue: { handleSelection: () => undefined, closeSeat: () => undefined },
+        },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
         RunSelectionState,
@@ -1763,6 +1843,9 @@ describe('ProcessComponent — hiding inspector tabs per deployment (W18b)', () 
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -1778,7 +1861,10 @@ describe('ProcessComponent — hiding inspector tabs per deployment (W18b)', () 
         { provide: ChatService, useValue: chatService },
         {
           provide: SelectionService,
-          useValue: { handleSelection: jasmine.createSpy('handleSelection') },
+          useValue: {
+            handleSelection: jasmine.createSpy('handleSelection'),
+            closeSeat: () => undefined,
+          },
         },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
@@ -1871,7 +1957,7 @@ describe('ProcessComponent — a run selection opens the Run tab (Epic 55)', () 
   const graph: RunGraph = runGraphFold([
     sent('U1', HUMAN, MANAGER, null, 1),
     received('U1', MANAGER, 2),
-  ]);
+  ], '@Human');
   const U1 = runKey('U1', MANAGER.agent_id);
 
   async function mount(options: {
@@ -1884,6 +1970,9 @@ describe('ProcessComponent — a run selection opens the Run tab (Epic 55)', () 
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -1917,7 +2006,10 @@ describe('ProcessComponent — a run selection opens the Run tab (Epic 55)', () 
           },
         },
         { provide: ChatService, useValue: {} },
-        { provide: SelectionService, useValue: { handleSelection: () => undefined } },
+        {
+          provide: SelectionService,
+          useValue: { handleSelection: () => undefined, closeSeat: () => undefined },
+        },
         { provide: FeedbackService, useValue: {} },
         TraceFoldState,
         RunSelectionState,

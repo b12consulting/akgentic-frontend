@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { TeamTabsComponent } from './team-tabs.component';
 import { ApiService } from '../../../platform/http/api.service';
@@ -7,6 +7,10 @@ import { AkgentService } from '../../../services/akgent.service';
 import { CategoryService } from '../../../services/category.service';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import { SelectionService } from '../../../services/process/ui-state/selection.service';
+import {
+  EMPTY_RUN_GRAPH,
+  RunGraphService,
+} from '../../../services/process/selectors/run-graph.selector';
 import { NodeInterface } from '../../../services/process/models/types';
 import { provideTranslateTesting } from '../../../../../testing/i18n-testing';
 
@@ -33,7 +37,6 @@ describe('TeamTabsComponent (W6)', () => {
     await TestBed.configureTestingModule({
       imports: [TeamTabsComponent],
       providers: [
-        // `<app-pending-request>`, reached through the graph, translates its copy.
         provideTranslateTesting(),
         {
           provide: GraphDataService,
@@ -48,11 +51,9 @@ describe('TeamTabsComponent (W6)', () => {
           provide: SelectionService,
           useValue: {
             handleSelection: jasmine.createSpy('handleSelection'),
-            userRequest$: new BehaviorSubject<unknown>({}),
-            modalVisible$: new BehaviorSubject<boolean>(false),
-            onSave: jasmine.createSpy('onSave'),
           },
         },
+        { provide: RunGraphService, useValue: { graph$: of(EMPTY_RUN_GRAPH) } },
         { provide: ApiService, useValue: {} },
         {
           provide: AkgentService,
@@ -106,13 +107,6 @@ describe('TeamTabsComponent (W6)', () => {
       c.tagName.toLowerCase(),
     );
     expect(children).toEqual(['app-team-graph']);
-  });
-
-  it('keeps the human-request affordance, which the tree also carried', () => {
-    // The tree and the graph both rendered `<app-pending-request>`; removing the
-    // tree must not have taken the surviving copy with it, or answering an
-    // agent's request from this pane would have become impossible.
-    expect(host().querySelector('app-pending-request')).not.toBeNull();
   });
 
   it('passes its height down instead of letting the canvas measure the window', () => {

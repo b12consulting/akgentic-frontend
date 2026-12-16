@@ -53,7 +53,6 @@ function baseSender() {
     role: 'Tool',
     agent_id: 'kg-agent',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -104,7 +103,6 @@ function makeStartEnvelope(senderName: string, id: string): AkgenticMessage {
       name: senderName,
       role: 'Tool',
       squad_id: 's1',
-      user_message: false,
     },
     display_type: 'other',
     content: null,

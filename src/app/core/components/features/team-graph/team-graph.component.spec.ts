@@ -1,6 +1,6 @@
 import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { TeamGraphComponent } from './team-graph.component';
 import { AkgentService } from '../../../services/akgent.service';
@@ -8,6 +8,10 @@ import { ApiService } from '../../../platform/http/api.service';
 import { CategoryService } from '../../../services/category.service';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
 import { SelectionService } from '../../../services/process/ui-state/selection.service';
+import {
+  EMPTY_RUN_GRAPH,
+  RunGraphService,
+} from '../../../services/process/selectors/run-graph.selector';
 import { provideTranslateTesting } from '../../../../../testing/i18n-testing';
 
 /**
@@ -71,6 +75,7 @@ describe('TeamGraphComponent — the empty-state overlay', () => {
           useValue: { setSelectedCategory: () => {}, COLORS: ['#101010', '#202020'] },
         },
         { provide: SelectionService, useValue: { handleSelection: () => {} } },
+        { provide: RunGraphService, useValue: { graph$: of(EMPTY_RUN_GRAPH) } },
       ],
     }).compileComponents();
 
@@ -105,14 +110,13 @@ describe('TeamGraphComponent — the empty-state overlay', () => {
       .toBeNull();
   });
 
-  it('draws the canvas and its overlay inside the shared graph card, not the request row', () => {
-    // The knowledge graph's card. The request row stays outside it, and the
-    // overlay stays inside it, so `inset: 0` covers the canvas and nothing else.
+  it('draws the canvas and its overlay inside the shared graph card', () => {
+    // The knowledge graph's card. The overlay stays inside it, so `inset: 0`
+    // covers the canvas and nothing else.
     const card = fixture.nativeElement.querySelector('.akg-graph-card') as HTMLElement;
     expect(card).not.toBeNull();
     expect(card.querySelector('[echarts]')).not.toBeNull();
     expect(card.querySelector('.graph-empty')).not.toBeNull();
-    expect(card.querySelector('app-pending-request')).toBeNull();
   });
 
   it('cuts node rings and label halos out of the card surface, not the pane behind it', () => {

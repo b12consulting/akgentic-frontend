@@ -51,7 +51,7 @@ const CASE_3: AkgenticMessage[] = [
 
 describe('traceRuns', () => {
   it('counts the root, not the entry-point run that received the answer (case 1)', () => {
-    const g = runGraphFold(CASE_1);
+    const g = runGraphFold(CASE_1, '@Human');
     expect(traceRuns(g, U1).map((r) => r.key)).toEqual([U1]);
   });
 
@@ -65,7 +65,7 @@ describe('traceRuns', () => {
       processed('Q', HUMAN, 6),
       sent('U2', HUMAN, MANAGER, 'Q', 7),
       received('U2', MANAGER, 8),
-    ]);
+    ], '@Human');
     expect(traceRuns(g, U1).map((r) => r.key)).toEqual([U1]);
     const r2 = runKey('U2', MANAGER.agent_id);
     expect(traceRuns(g, r2).map((r) => r.key)).toEqual([r2]);
@@ -79,18 +79,18 @@ describe('traceRuns', () => {
       processed('U1', MANAGER, 4),
       received('S', SUPPORT, 5),
       processed('S', SUPPORT, 6),
-    ]);
+    ], '@Human');
     expect(traceRuns(g, U1).map((r) => r.agent.name)).toEqual(['@Manager', '@Support']);
   });
 
   it('is empty for an unknown root', () => {
-    expect(traceRuns(runGraphFold(CASE_1), 'nope|nobody')).toEqual([]);
+    expect(traceRuns(runGraphFold(CASE_1, '@Human'), 'nope|nobody')).toEqual([]);
   });
 });
 
 describe('traceSummary — the four header states', () => {
   it('doneOne: "@Manager handled this in 1 run · 1 tool" (case 1)', () => {
-    const s = traceSummary(runGraphFold(CASE_1), U1)!;
+    const s = traceSummary(runGraphFold(CASE_1, '@Human'), U1)!;
     expect(s.title).toBe('doneOne');
     expect(s.agents).toEqual([MANAGER]);
     expect(s.runCount).toBe(1);
@@ -102,7 +102,7 @@ describe('traceSummary — the four header states', () => {
   });
 
   it('doneMany: root agent first, then the others in start order (case 3)', () => {
-    const s = traceSummary(runGraphFold(CASE_3), U1)!;
+    const s = traceSummary(runGraphFold(CASE_3, '@Human'), U1)!;
     expect(s.title).toBe('doneMany');
     expect(s.agents).toEqual([MANAGER, EXPERT, ASSISTANT]);
     expect(s.runCount).toBe(4);
@@ -111,7 +111,7 @@ describe('traceSummary — the four header states', () => {
   });
 
   it('running: the latest tool of the most recently started running run', () => {
-    const s = traceSummary(runGraphFold(CASE_3.slice(0, 11)), U1)!;
+    const s = traceSummary(runGraphFold(CASE_3.slice(0, 11), '@Human'), U1)!;
     expect(s.title).toBe('running');
     // De and Ra are both running; Ra started last, and its latest tool is search.
     expect(s.runningCount).toBe(2);
@@ -121,7 +121,7 @@ describe('traceSummary — the four header states', () => {
   });
 
   it('running with no tool yet reads as "is working"', () => {
-    const s = traceSummary(runGraphFold(CASE_1.slice(0, 2)), U1)!;
+    const s = traceSummary(runGraphFold(CASE_1.slice(0, 2), '@Human'), U1)!;
     expect(s.title).toBe('running');
     expect(s.activeAgent).toEqual(MANAGER);
     expect(s.activeTool).toBeNull();
@@ -137,7 +137,7 @@ describe('traceSummary — the four header states', () => {
       received('S', SUPPORT, 6),
       processed('S', SUPPORT, 7),
       received('D1', EXPERT, 8),
-    ]);
+    ], '@Human');
     const s = traceSummary(g, U1)!;
     expect(s.runningCount).toBe(1);
     expect(s.waitingOn).toEqual(SUPPORT);
@@ -155,7 +155,7 @@ describe('traceSummary — the four header states', () => {
       sent('Sa', SUPPORT, MANAGER, 'S', 7),
       received('Sa', MANAGER, 8),
       processed('Sa', MANAGER, 9),
-    ]);
+    ], '@Human');
     const s = traceSummary(g, U1)!;
     expect(s.waitingOn).toBeNull();
     expect(s.title).toBe('doneMany');
@@ -163,7 +163,7 @@ describe('traceSummary — the four header states', () => {
   });
 
   it('is null for an unknown root', () => {
-    expect(traceSummary(runGraphFold(CASE_1), 'nope|nobody')).toBeNull();
+    expect(traceSummary(runGraphFold(CASE_1, '@Human'), 'nope|nobody')).toBeNull();
   });
 });
 

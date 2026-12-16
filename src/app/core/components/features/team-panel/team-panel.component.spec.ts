@@ -3,9 +3,20 @@ import { TranslationObject } from '@ngx-translate/core';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { TeamPanelComponent } from './team-panel.component';
+import { AkgenticMessage } from '../../../protocol/message.types';
 import { IngestionService } from '../../../services/process/event/ingestion.service';
+import { MessageLogService } from '../../../services/process/event/message-log.service';
 import { NodeInterface } from '../../../services/process/models/types';
+import { ENTRY_NAME } from '../../../services/process/selectors/entry-name';
 import { GraphDataService } from '../../../services/process/selectors/graph.selector';
+import { RunGraphService } from '../../../services/process/selectors/run-graph.selector';
+import {
+  HUMAN_SUPPORT,
+  MANAGER,
+  processed,
+  received,
+  sent,
+} from '../../../../../testing/run-log-builders';
 import {
   TeamTokenTotals,
   TokenUsageSelector,
@@ -27,7 +38,8 @@ function node(
     squadId: 's1',
     symbol: 'roundRect',
     category: 0,
-    userMessage: false,
+    isUserProxy: false,
+    isEntryPoint: false,
     ...overrides,
   };
 }
@@ -52,13 +64,18 @@ const EMPTY_TOTALS: TeamTokenTotals = {
 describe('TeamPanelComponent', () => {
   let fixture: ComponentFixture<TeamPanelComponent>;
   let nodes$: BehaviorSubject<NodeInterface[]>;
+  let log: MessageLogService;
 
   /** `translations` are registered BEFORE the first render: the pipe resolves a
    *  key once at bind time, and registering afterwards makes the assertion
-   *  depend on change-detection timing rather than on the component. */
+   *  depend on change-detection timing rather than on the component.
+   *
+   *  The run graph is the REAL `RunGraphService` over a real log, so a seat's
+   *  questions are folded exactly as production folds them. */
   async function setup(
     initial: NodeInterface[] = [],
     translations?: TranslationObject,
+    initialLog: AkgenticMessage[] = [],
   ): Promise<void> {
     nodes$ = new BehaviorSubject<NodeInterface[]>(initial);
 
@@ -66,6 +83,9 @@ describe('TeamPanelComponent', () => {
     await TestBed.configureTestingModule({
       imports: [TeamPanelComponent],
       providers: [
+        MessageLogService,
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         {
           provide: GraphDataService,
           useValue: {
@@ -91,6 +111,9 @@ describe('TeamPanelComponent', () => {
     if (translations !== undefined) {
       setTestTranslations(translations);
     }
+
+    log = TestBed.inject(MessageLogService);
+    log.appendAll(initialLog);
 
     fixture = TestBed.createComponent(TeamPanelComponent);
     fixture.detectChanges();
@@ -132,7 +155,7 @@ describe('TeamPanelComponent', () => {
 
   describe('the populated team', () => {
     const team = [
-      node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, category: 3 }),
+      node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true, category: 3 }),
       node({ name: 'boss', actorName: 'Manager-Supervisor-0' }),
       node({ name: 'w1', actorName: 'Alpha-Worker-0', parentId: 'boss' }),
       node({ name: 't', actorName: '#KnowledgeGraphTool' }),
@@ -150,12 +173,21 @@ describe('TeamPanelComponent', () => {
       // the key whether or not the parameter reached the template, so this
       // registers a synthetic template to make the assertion mean something.
       await setup(team, {
-        inspector: { human: '<<you>>', humanSub: '<<team:{{team}}>>' },
+        inspector: { humanSub: '<<team:{{team}}>>' },
       });
 
       expect(host().querySelector('.human-sub')?.textContent?.trim()).toBe(
         '<<team:3>>',
       );
+    });
+
+    it("names the human card after the entry point, not a fixed @Human", async () => {
+      await setup([
+        node({ name: 'op', actorName: '@Operator', isUserProxy: true, isEntryPoint: true }),
+        node({ name: 'boss', actorName: '@Manager' }),
+      ]);
+
+      expect(host().querySelector('.human-name')?.textContent?.trim()).toBe('@Operator');
     });
 
     it('renders the tool chips and the usage card below the members', async () => {
@@ -175,7 +207,7 @@ describe('TeamPanelComponent', () => {
 
     it('has no member cards, but still a human card, for a team of one person', async () => {
       await setup([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
       ]);
 
       expect(host().querySelector('.human-card')).not.toBeNull();
@@ -265,7 +297,7 @@ describe('TeamPanelComponent', () => {
     /** The Member tab lists agents only, so the human card has nothing to open. */
     it('leaves the human card a plain card that emits nothing', async () => {
       await setup([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
         node({ name: 'boss', actorName: 'Manager-Supervisor-0' }),
       ]);
       const seen: string[] = [];
@@ -277,6 +309,70 @@ describe('TeamPanelComponent', () => {
       human.click();
 
       expect(seen).toEqual([]);
+    });
+  });
+
+  /**
+   * A HUMAN SEAT on the Team tab: under the agent that hired it, its waiting
+   * questions counted, and its card reporting its id like any other.
+   */
+  describe('human seats', () => {
+    const SEAT_ID = HUMAN_SUPPORT.agent_id;
+    const team = [
+      node({ name: 'me', actorName: '@Human', isUserProxy: true, isEntryPoint: true }),
+      node({ name: MANAGER.agent_id, actorName: '@Manager' }),
+      node({ name: SEAT_ID, actorName: '@HumanSupport', isUserProxy: true, parentId: MANAGER.agent_id }),
+    ];
+    /** @Manager asks the seat Q1, then Q2; neither is answered. */
+    const twoQuestions: AkgenticMessage[] = [
+      received('U1', MANAGER, 1),
+      sent('Q1', MANAGER, HUMAN_SUPPORT, 'U1', 2),
+      received('Q1', HUMAN_SUPPORT, 3),
+      processed('Q1', HUMAN_SUPPORT, 4),
+      sent('Q2', MANAGER, HUMAN_SUPPORT, 'U1', 5),
+      received('Q2', HUMAN_SUPPORT, 6),
+      processed('Q2', HUMAN_SUPPORT, 7),
+    ];
+    const answerQ1 = sent('R1', HUMAN_SUPPORT, MANAGER, 'Q1', 8);
+    const answerQ2 = sent('R2', HUMAN_SUPPORT, MANAGER, 'Q2', 9);
+    const COUNTS = {
+      inspector: {
+        questionsWaitingOne: '<<one:{{count}}>>',
+        questionsWaitingMany: '<<many:{{count}}>>',
+      },
+    };
+
+    function count(): string | null {
+      return host().querySelector('.member-waiting__count')?.textContent?.trim() ?? null;
+    }
+
+    it('lists the seat under its hirer, and shows its count', async () => {
+      await setup(team, COUNTS, twoQuestions);
+
+      expect(memberNames()).toEqual(['@Manager', '@HumanSupport']);
+      expect(count()).toBe('<<many:2>>');
+    });
+
+    it('drops the count as answers land, and the line once none waits', async () => {
+      await setup(team, COUNTS, twoQuestions);
+
+      log.appendAll([answerQ1]);
+      fixture.detectChanges();
+      expect(count()).toBe('<<one:1>>');
+
+      log.appendAll([answerQ2]);
+      fixture.detectChanges();
+      expect(count()).toBeNull();
+    });
+
+    it('a seat card reports its id', async () => {
+      await setup(team, COUNTS, twoQuestions);
+      const seen: string[] = [];
+      fixture.componentInstance.memberSelected.subscribe((id) => seen.push(id));
+
+      host().querySelector<HTMLElement>('.member-card.seat')!.click();
+
+      expect(seen).toEqual([SEAT_ID]);
     });
   });
 });

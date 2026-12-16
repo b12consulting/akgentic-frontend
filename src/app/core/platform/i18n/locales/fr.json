@@ -84,8 +84,8 @@
       "placeholder": "Écrire à l'équipe",
       "tokenLine": "{{in}} entrants · {{out}} sortants",
       "tokenLineTitle": "Jetons envoyés et reçus par cette équipe",
-      "helperEnter": "Entrée pour envoyer · Maj+Entrée pour un retour à la ligne · les agents peuvent mettre quelques secondes à répondre",
-      "helperModifier": "Ctrl+Entrée pour envoyer · Entrée pour un retour à la ligne · les agents peuvent mettre quelques secondes à répondre",
+      "helperEnter": "Entrée pour envoyer · Maj+Entrée pour un retour à la ligne · Les réponses sont générées par IA et peuvent être incorrectes",
+      "helperModifier": "Ctrl+Entrée pour envoyer · Entrée pour un retour à la ligne · Les réponses sont générées par IA et peuvent être incorrectes",
       "send": "Envoyer",
       "sendAsSelf": "Vous"
     },
@@ -170,8 +170,11 @@
         "asked": "{{agent}} a demandé à {{time}}",
         "placeholder": "Saisissez votre réponse…",
         "send": "Envoyer la réponse",
-        "cancel": "Annuler",
-        "unknownQuestion": "La question ne figure pas dans le journal chargé."
+        "unknownQuestion": "La question ne figure pas dans le journal chargé.",
+        "hideAnswered": "Masquer les réponses",
+        "hiddenCount": "(masquées : {{count}})",
+        "answered": "Répondu à {{time}}",
+        "empty": "Aucune question pour l'instant."
       }
     }
   },
@@ -342,13 +345,17 @@
       "title": "Ce panneau manque de place",
       "blurb": "Faites glisser la séparation pour élargir le panneau, ou repliez la liste des équipes. Les autres sections tiennent ici."
     },
-    "human": "@Humain",
     "humanSub": "Vous · Équipe {{team}}",
     "role": {
       "supervisor": "Superviseur",
       "worker": "Exécutant",
-      "member": "Membre"
+      "member": "Membre",
+      "seat": "Siège humain"
     },
+    "waiting": "{{count}} en attente",
+    "questionsWaitingOne": "{{count}} question en attente",
+    "questionsWaitingMany": "{{count}} questions en attente",
+    "replyAs": "Répondre en tant que {{seat}}",
     "memberActive": "Actif",
     "memberIdle": "Inactif",
     "tools": "Outils",

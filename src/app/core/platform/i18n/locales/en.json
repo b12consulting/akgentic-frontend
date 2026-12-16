@@ -84,8 +84,8 @@
       "placeholder": "Message the team",
       "tokenLine": "{{in}} in · {{out}} out",
       "tokenLineTitle": "Tokens this team has sent and received",
-      "helperEnter": "Enter to send · Shift+Enter for a new line · agents may take a few seconds to reply",
-      "helperModifier": "Ctrl+Enter to send · Enter for a new line · agents may take a few seconds to reply",
+      "helperEnter": "Enter to send · Shift+Enter for a new line · Answers are AI-generated and may be incorrect",
+      "helperModifier": "Ctrl+Enter to send · Enter for a new line · Answers are AI-generated and may be incorrect",
       "send": "Send",
       "sendAsSelf": "You"
     },
@@ -170,8 +170,11 @@
         "asked": "{{agent}} asked at {{time}}",
         "placeholder": "Type your answer…",
         "send": "Send answer",
-        "cancel": "Cancel",
-        "unknownQuestion": "The question is not in the loaded log."
+        "unknownQuestion": "The question is not in the loaded log.",
+        "hideAnswered": "Hide answered",
+        "hiddenCount": "({{count}} hidden)",
+        "answered": "Answered at {{time}}",
+        "empty": "No questions yet."
       }
     }
   },
@@ -342,13 +345,17 @@
       "title": "This panel needs more room",
       "blurb": "Drag the divider to widen the panel, or collapse the team list. The other sections still fit here."
     },
-    "human": "@Human",
     "humanSub": "You · Team {{team}}",
     "role": {
       "supervisor": "Supervisor",
       "worker": "Worker",
-      "member": "Member"
+      "member": "Member",
+      "seat": "Human seat"
     },
+    "waiting": "{{count}} waiting",
+    "questionsWaitingOne": "{{count}} question waiting",
+    "questionsWaitingMany": "{{count}} questions waiting",
+    "replyAs": "Reply as {{seat}}",
     "memberActive": "Active",
     "memberIdle": "Idle",
     "tools": "Tools",

@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
-import { distinctUntilChanged, map, Observable, shareReplay } from 'rxjs';
+import { combineLatest, distinctUntilChanged, map, Observable, shareReplay } from 'rxjs';
 
-import { ENTRY_POINT_NAME } from './chat-message.model';
-import { HUMAN_ROLE } from './actor-kind';
+import { isHuman, isSeat } from './actor-kind';
+import { ENTRY_NAME } from './entry-name';
 import {
   AkgenticMessage,
   ErrorMessage,
@@ -93,67 +93,29 @@ export class GraphBuilder {
     );
   }
 
-  buildNode(): NodeInterface {
+  /**
+   * Build the node a `StartMessage` announces, STAMPING its human kind against
+   * the team's entry point `entryName`: `isUserProxy` from `isHuman`, and
+   * `isEntryPoint` for a human that is not a seat. Downstream reads the stamps
+   * (`isHumanNode`, `isSeatNode`), never the role or the name.
+   */
+  buildNode(entryName: string): NodeInterface {
     if (!isStartMessage(this.message)) {
       throw new Error('Invalid message type for node');
     }
-    const userProxy = this.message.sender.role === HUMAN_ROLE;
+    const sender = this.message.sender;
+    const isUserProxy = isHuman(sender);
     return {
-      name: this.message.sender.agent_id,
-      role: this.message.sender.role,
-      actorName: this.message.sender.name,
+      name: sender.agent_id,
+      role: sender.role,
+      actorName: sender.name,
       parentId: this.message.parent?.agent_id ?? '',
-      squadId: this.message.sender.squad_id || '',
-      userMessage: this.message.sender.user_message || false,
-      symbol: userProxy ? 'circle' : 'roundRect',
+      squadId: sender.squad_id || '',
+      isUserProxy,
+      isEntryPoint: isUserProxy && !isSeat(sender, entryName),
+      symbol: isUserProxy ? 'circle' : 'roundRect',
       category: 0,
     };
-  }
-
-  /**
-   * Pure variant of `setHumanRequest`: returns a new nodes array with the
-   * targeted node replaced by a new object carrying an updated
-   * `humanRequests`. Returns the SAME `nodes` reference when no change is
-   * required (AC7 reference-equality contract).
-   */
-  setHumanRequestPure(nodes: NodeInterface[]): NodeInterface[] {
-    if (!isSentMessage(this.message)) return nodes;
-    if (!this.message.recipient.role.includes(HUMAN_ROLE)) return nodes;
-    if (this.message.recipient.name === ENTRY_POINT_NAME) return nodes;
-    if (this.message.message.display_type !== 'other') return nodes;
-
-    const senderId = this.message.sender?.agent_id;
-    const idx = nodes.findIndex((n) => n.name === senderId);
-    if (idx === -1) return nodes;
-    const target = nodes[idx];
-    const updated: NodeInterface = {
-      ...target,
-      humanRequests: [...(target.humanRequests || []), this.message],
-    };
-    return [...nodes.slice(0, idx), updated, ...nodes.slice(idx + 1)];
-  }
-
-  /**
-   * Pure variant of `unSetHumanRequest`: returns a new nodes array with the
-   * targeted node replaced by a new object whose `humanRequests` has the
-   * answered entry removed. Returns the SAME `nodes` reference when no change
-   * is required (AC7 reference-equality contract).
-   */
-  unSetHumanRequestPure(nodes: NodeInterface[]): NodeInterface[] {
-    if (!isSentMessage(this.message)) return nodes;
-    if (this.message.sender?.role !== HUMAN_ROLE) return nodes;
-    const recipientId = this.message.recipient?.agent_id;
-    const parentMessageId = this.message.message.parent_id;
-    const idx = nodes.findIndex((n) => n.name === recipientId);
-    if (idx === -1) return nodes;
-    const target = nodes[idx];
-    if (!target.humanRequests) return nodes;
-    const filtered = target.humanRequests.filter(
-      (m: SentMessage) => m.message.id !== parentMessageId,
-    );
-    if (filtered.length === target.humanRequests.length) return nodes;
-    const updated: NodeInterface = { ...target, humanRequests: filtered };
-    return [...nodes.slice(0, idx), updated, ...nodes.slice(idx + 1)];
   }
 }
 
@@ -192,11 +154,12 @@ function applyStartMessage(
   state: GraphState,
   msg: StartMessage,
   categoryService: CategoryService,
+  entryName: string,
 ): GraphState {
   if (msg.sender.__actor_type__ === ORCHESTRATOR_CLASS) return state;
 
   const builder = new GraphBuilder(msg);
-  const node = builder.buildNode();
+  const node = builder.buildNode(entryName);
 
   // An agent that announces itself again without an intervening `StopMessage`
   // is the SAME participant, not a second one. Appending unconditionally put
@@ -248,13 +211,7 @@ function applySentMessage(state: GraphState, msg: SentMessage): GraphState {
   if (builder.isNewEdge(state.edges)) {
     nextEdges = [...state.edges, builder.buildEdge()];
   }
-  // Immutable human-request bookkeeping (AC7): return a fresh nodes array
-  // with only the targeted node replaced when changes occur; otherwise the
-  // same reference. Replaces the former in-place mutation of
-  // `node.humanRequests` which silently skipped OnPush change detection.
   let nextNodes = state.nodes;
-  nextNodes = builder.setHumanRequestPure(nextNodes);
-  nextNodes = builder.unSetHumanRequestPure(nextNodes);
 
   // Clear error state if the sender recovered (sent a message after an error).
   const senderId = msg.sender?.agent_id;
@@ -279,8 +236,8 @@ function applyReceivedMessage(
   state: GraphState,
   msg: ReceivedMessage,
 ): GraphState {
-  // Human-role agents (HumanProxy) are waiting for user input, not thinking.
-  if (msg.sender?.role === HUMAN_ROLE) return state;
+  // User proxies (humans) are waiting for user input, not thinking.
+  if (msg.sender && isHuman(msg.sender)) return state;
   const idx = state.nodes.findIndex((n) => n.name === msg.sender?.agent_id);
   if (idx === -1) return state;
   const target = state.nodes[idx];
@@ -345,19 +302,21 @@ function applyErrorMessage(state: GraphState, msg: ErrorMessage): GraphState {
 /**
  * Pure per-message transition (Task 1.3). Discriminates on `__model__` and
  * delegates to a helper. Returns `state` unchanged for unhandled
- * discriminants (FR11 passthrough — AC6).
+ * discriminants (FR11 passthrough — AC6). `entryName` is the team's entry
+ * point, which the start message's node stamps.
  */
 export function graphStep(
   state: GraphState,
   msg: AkgenticMessage,
   categoryService: CategoryService,
+  entryName: string,
 ): GraphState {
   if (!msg?.__model__) return state;
   const kind = msg.__model__.split('.').pop();
   switch (kind) {
     case 'StartMessage':
       return isStartMessage(msg)
-        ? applyStartMessage(state, msg, categoryService)
+        ? applyStartMessage(state, msg, categoryService, entryName)
         : state;
     case 'SentMessage':
       return isSentMessage(msg) ? applySentMessage(state, msg) : state;
@@ -427,13 +386,16 @@ function syncCategoryCompanions(
  * Pure fold over the full log (Task 1.4). `categoryService` is an injected
  * companion dependency: `graphStep` reads `COLORS` from it, and the fold
  * republishes its derived companion state once the reduce has settled.
+ *
+ * `entryName` is REQUIRED, with no default (see `chatFold`).
  */
 export function graphFold(
   log: AkgenticMessage[],
   categoryService: CategoryService,
+  entryName: string,
 ): GraphState {
   const state = log.reduce(
-    (s, m) => graphStep(s, m, categoryService),
+    (s, m) => graphStep(s, m, categoryService, entryName),
     EMPTY_GRAPH,
   );
   syncCategoryCompanions(state, categoryService);
@@ -452,8 +414,12 @@ export class GraphDataService {
   categoryService: CategoryService = inject(CategoryService);
   private readonly log: MessageLogService = inject(MessageLogService);
 
-  readonly graph$: Observable<GraphState> = this.log.log$.pipe(
-    map((log) => graphFold(log, this.categoryService)),
+  /** Composed exactly as `ChatService.chat$` is — see there for why. */
+  readonly graph$: Observable<GraphState> = combineLatest([
+    this.log.log$,
+    inject(ENTRY_NAME),
+  ]).pipe(
+    map(([log, entryName]) => graphFold(log, this.categoryService, entryName)),
     shareReplay(1),
   );
 

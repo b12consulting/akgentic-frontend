@@ -85,6 +85,10 @@ export class InspectorComponent implements AfterViewInit, OnDestroy {
 
   @Output() modeChange = new EventEmitter<string>();
 
+  /** Counts to draw on the tabs' icons, by tab value. Passed straight through
+   *  to the strip, the same route `options` and `mode` take. */
+  @Input() badges: Readonly<Record<string, number>> = {};
+
   /**
    * Which side of the conversation this pane is currently on (R3).
    *

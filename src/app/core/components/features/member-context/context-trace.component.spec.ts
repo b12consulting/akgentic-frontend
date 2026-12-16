@@ -258,7 +258,6 @@ function spSender(agentId: string) {
     name: '@' + agentId,
     role: 'Agent',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
