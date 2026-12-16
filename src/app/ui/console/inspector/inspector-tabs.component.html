@@ -25,10 +25,18 @@
       is bounded by construction.
 
       `aria-label` and `title` stay on EVERY tab, selected or not. They resolve
-      the same key the caption renders, so the accessible name and the visible
-      text are one string — never two that could drift — and the six tabs with
-      no caption are still named.
+      the same STRING, built from the key the caption renders, so the
+      accessible name contains the visible text — never two that could drift —
+      and the six tabs with no caption are still named. A tab with a badge adds
+      its count to that string ("Team, 2 waiting"): the badge itself is
+      `aria-hidden`, so the name is where a screen reader hears it.
     -->
+    @let badge = badgeCount(option.value);
+    @let caption = option.labelKey | translate;
+    @let name =
+      badge > 0
+        ? caption + ', ' + ('inspector.waiting' | translate: { count: badge })
+        : caption;
     <button
       #tab
       type="button"
@@ -36,8 +44,8 @@
       class="inspector-tabs__tab"
       [class.inspector-tabs__tab--selected]="option.value === mode"
       [id]="'inspector-tab-' + option.value"
-      [attr.aria-label]="option.labelKey | translate"
-      [attr.title]="option.labelKey | translate"
+      [attr.aria-label]="name"
+      [attr.title]="name"
       [attr.aria-selected]="option.value === mode"
       [attr.aria-controls]="'inspector-panel-' + option.value"
       [attr.tabindex]="option.value === mode ? 0 : -1"
@@ -48,7 +56,12 @@
         TO the button's own `aria-label`, which is the single name this control
         announces. Left exposed, the selected tab would be read out twice.
       -->
-      <i [class]="option.icon" aria-hidden="true"></i>
+      <span class="inspector-tabs__icon">
+        <i [class]="option.icon" aria-hidden="true"></i>
+        @if (badge > 0) {
+          <span class="inspector-tabs__badge" aria-hidden="true">{{ badge }}</span>
+        }
+      </span>
       @if (option.value === mode) {
         <span class="inspector-tabs__caption" aria-hidden="true">{{
           option.labelKey | translate

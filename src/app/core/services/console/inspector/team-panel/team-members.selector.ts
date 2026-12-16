@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/util/util';
 import {
   isHumanNode,
+  isSeatNode,
   isToolNode,
   toolLabel,
 } from '../../../process/selectors/actor-kind';
@@ -13,15 +14,19 @@ import {
   AgentColours,
   NO_AGENT_COLOURS,
 } from '../../../process/selectors/agent-colour';
+// Type-only: the selector stays free of `@angular/core` at runtime.
+import type { Run } from '../../../process/selectors/run-graph.selector';
 
 /**
- * What a member IS, structurally: a node that has children supervises them, a
- * node that has none does the work. There is no field on `NodeInterface` that
- * says "supervisor" — deriving one by string-matching `role` would be reading
- * COPY to decide what a thing is, and copy is exactly the layer that changes
- * without telling anyone.
+ * What a member IS. A human SEAT is decided by its stamp (`isSeatNode`, the
+ * graph fold's `isUserProxy` / `isEntryPoint`), and that is read FIRST: a seat
+ * that hired an agent is still a seat. The other two are structural: a node
+ * that has children supervises them, a node that has none does the work. There
+ * is no field on `NodeInterface` that says "supervisor" — deriving one by
+ * string-matching `role` would be reading COPY to decide what a thing is, and
+ * copy is exactly the layer that changes without telling anyone.
  */
-export type MemberKind = 'supervisor' | 'worker';
+export type MemberKind = 'supervisor' | 'worker' | 'seat';
 
 /** One row of the inspector's member list, fully resolved: the template does no
  *  derivation of its own, so what a card renders and what a spec asserts are the
@@ -52,6 +57,9 @@ export interface InspectorMember {
    */
   readonly colour: string | null;
   readonly active: boolean;
+  /** The seat questions waiting for an answer from this member — the count of
+   *  its `waitingSeatRuns`. `0` for an agent and for the human card. */
+  readonly waiting: number;
 }
 
 /** Everything the team panel renders, derived in one pass so the three sections
@@ -92,11 +100,31 @@ export const MAX_MEMBER_DEPTH = 3;
 
 const ROLE_KEY_SUPERVISOR = 'inspector.role.supervisor';
 const ROLE_KEY_WORKER = 'inspector.role.worker';
+const ROLE_KEY_SEAT = 'inspector.role.seat';
 /** Neutral role for a member whose function is not structural — the human. */
 const ROLE_KEY_MEMBER = 'inspector.role.member';
 
 function roleKeyFor(kind: MemberKind): string {
-  return kind === 'supervisor' ? ROLE_KEY_SUPERVISOR : ROLE_KEY_WORKER;
+  switch (kind) {
+    case 'supervisor':
+      return ROLE_KEY_SUPERVISOR;
+    case 'worker':
+      return ROLE_KEY_WORKER;
+    case 'seat':
+      return ROLE_KEY_SEAT;
+  }
+}
+
+/** How many waiting seat runs each seat holds, by agent_id. Pass it
+ *  `waitingSeatRuns(graph)`: the tab badge counts the same list, so the badge
+ *  and the cards cannot disagree. */
+export function waitingBySeat(runs: readonly Run[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const run of runs) {
+    const id = run.agent.agent_id;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function toMember(
@@ -105,6 +133,7 @@ function toMember(
   depth: number,
   roleKey: string,
   colours: AgentColours,
+  waiting: number,
 ): InspectorMember {
   const actorName = String(node.actorName ?? '');
   const label = makeAgentNameUserFriendly(actorName);
@@ -132,6 +161,7 @@ function toMember(
     // the same `ReceivedMessage` → `ProcessedMessage` window the deleted tree
     // pulsed its highlight over.
     active: node.thinking === true,
+    waiting,
   };
 }
 
@@ -152,9 +182,15 @@ function toMember(
  *    `parentId === name` and without it the node becomes its own child.
  *  - map keyed on `n.name` (the agent_id), which is what `parentId` references.
  *
- * Deliberately NOT carried over: the human and the tool actors are removed
- * before the tree is built, so an agent parented to the human proxy surfaces as
- * a top-level member instead of hanging off a card that is rendered separately.
+ * Deliberately NOT carried over: the ENTRY POINT and the tool actors are
+ * removed before the tree is built, so an agent parented to the entry point
+ * surfaces as a top-level member instead of hanging off a card that is rendered
+ * separately. A human SEAT is not removed: it goes through the tree pass with
+ * the agents, so it sits under the agent that hired it (its `parentId`), and an
+ * agent it hired sits under it.
+ *
+ * `waiting` is the seat-question count per agent_id (`waitingBySeat`); a member
+ * absent from it waits on nothing.
  *
  * Termination: a node has at most one parent, so any node reachable from a root
  * has an acyclic chain up to it. A mutual-parent cycle produces no root and is
@@ -164,6 +200,7 @@ function toMember(
 export function buildInspectorTeam(
   nodes: readonly NodeInterface[],
   colours: AgentColours = NO_AGENT_COLOURS,
+  waiting: ReadonlyMap<string, number> = new Map(),
 ): InspectorTeamView {
   let human: InspectorMember | null = null;
   let humanTeam: number | null = null;
@@ -171,14 +208,16 @@ export function buildInspectorTeam(
   const seenTools = new Set<string>();
   const agents: NodeInterface[] = [];
 
-  // Partition first — human, tools, everyone else — so the tree pass below
-  // never has to ask what kind of node it is holding.
+  // Partition first — the entry point, tools, everyone else — so the tree pass
+  // below never has to ask whether a node belongs in it.
   for (const node of nodes) {
-    if (isHumanNode(node)) {
-      // First human wins. A second human node would be a protocol surprise, and
-      // a list of "you" cards is not a thing this panel can mean.
+    if (isHumanNode(node) && !isSeatNode(node)) {
+      // The entry point is "you", and only it takes the human card. A seat is a
+      // human too, but it falls through to the members. First entry point wins:
+      // a second one would be a protocol surprise, and a list of "you" cards is
+      // not a thing this panel can mean.
       if (human === null) {
-        human = toMember(node, 'worker', 0, ROLE_KEY_MEMBER, colours);
+        human = toMember(node, 'worker', 0, ROLE_KEY_MEMBER, colours, 0);
         humanTeam = node.category;
       }
       continue;
@@ -223,7 +262,12 @@ export function buildInspectorTeam(
   const members: InspectorMember[] = [];
   const visit = (node: NodeInterface, depth: number): void => {
     const children = childrenOf.get(node.name) ?? [];
-    const kind: MemberKind = children.length > 0 ? 'supervisor' : 'worker';
+    // TYPE before STRUCTURE: a seat that hired an agent is still a seat.
+    const kind: MemberKind = isSeatNode(node)
+      ? 'seat'
+      : children.length > 0
+        ? 'supervisor'
+        : 'worker';
     members.push(
       toMember(
         node,
@@ -231,6 +275,7 @@ export function buildInspectorTeam(
         Math.min(depth, MAX_MEMBER_DEPTH),
         roleKeyFor(kind),
         colours,
+        waiting.get(node.name) ?? 0,
       ),
     );
     for (const child of children) {
@@ -282,6 +327,10 @@ function membersEqual(
     a.kind === b.kind &&
     a.depth === b.depth &&
     a.active === b.active &&
+    // AND THE WAITING COUNT. It changes on a run-graph emission while the
+    // roster stands still; omitted here, `distinctUntilChanged` would swallow
+    // it and a seat card would never show its question, nor its Reply.
+    a.waiting === b.waiting &&
     // AND THE COLOUR. It is derived from the agent's POSITION in the roster, so
     // it can change while every other field on the row stays put — an agent
     // ahead of this one leaving shifts the stops behind it. Omitted here, that

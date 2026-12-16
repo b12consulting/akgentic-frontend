@@ -64,6 +64,7 @@
     (swapSides)="onSwapPanes()"
     [options]="(visualizationOptions$ | async) ?? []"
     [mode]="currentVisualizationMode"
+    [badges]="(inspectorBadges$ | async) ?? {}"
     (modeChange)="setVisualizationMode($event)"
   >
     <!--
@@ -112,6 +113,7 @@
         [class.moved-offscreen]="isHidden('team')"
       >
         <app-team-panel
+          [processId]="processId"
           (memberSelected)="onMemberSelected($event)"
         ></app-team-panel>
       </div>

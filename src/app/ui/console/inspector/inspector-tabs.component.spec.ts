@@ -551,3 +551,79 @@ describe('InspectorTabsComponent', () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   });
 });
+
+/**
+ * A count on a tab's icon — the Team tab's waiting seat questions. Drawn only
+ * above zero, and announced in that tab's name, because the badge itself is
+ * `aria-hidden`.
+ */
+describe('InspectorTabsComponent — badges', () => {
+  let fixture: ComponentFixture<InspectorTabsComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [InspectorTabsComponent],
+      providers: [provideTranslateTesting()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(InspectorTabsComponent);
+    setTestTranslations({
+      visualization: { team: '<<team>>', member: '<<member>>' },
+      inspector: { waiting: '<<waiting:{{count}}>>' },
+    });
+  });
+
+  function render(badges?: Readonly<Record<string, number>>): HTMLButtonElement[] {
+    fixture.componentRef.setInput('options', [option('team'), option('member')]);
+    fixture.componentRef.setInput('mode', 'member');
+    if (badges !== undefined) fixture.componentRef.setInput('badges', badges);
+    fixture.detectChanges();
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[role="tab"]',
+      ),
+    );
+  }
+
+  function badgeOf(tab: HTMLElement): string | null {
+    return tab.querySelector('.inspector-tabs__badge')?.textContent?.trim() ?? null;
+  }
+
+  it('draws no badge by default, nor for an empty map', () => {
+    for (const tab of render()) expect(badgeOf(tab)).toBeNull();
+    for (const tab of render({})) expect(badgeOf(tab)).toBeNull();
+  });
+
+  it('draws no badge for a count of 0', () => {
+    const [team] = render({ team: 0 });
+
+    expect(badgeOf(team)).toBeNull();
+    expect(team.getAttribute('aria-label')).toBe('<<team>>');
+  });
+
+  it('draws the count on the team tab only', () => {
+    const [team, member] = render({ team: 2 });
+
+    expect(badgeOf(team)).toBe('2');
+    expect(badgeOf(member)).toBeNull();
+    expect(team.querySelector('.inspector-tabs__badge')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+  });
+
+  it("adds the waiting text to that tab's name, and to no other", () => {
+    const [team, member] = render({ team: 2 });
+
+    expect(team.getAttribute('aria-label')).toBe('<<team>>, <<waiting:2>>');
+    // `title` resolves the same string.
+    expect(team.getAttribute('title')).toBe(team.getAttribute('aria-label'));
+    expect(member.getAttribute('aria-label')).toBe('<<member>>');
+  });
+
+  it('withdraws the badge when the count drops to 0', () => {
+    render({ team: 1 });
+    const [team] = render({ team: 0 });
+
+    expect(badgeOf(team)).toBeNull();
+  });
+});

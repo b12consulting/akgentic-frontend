@@ -41,6 +41,10 @@ import { BehaviorSubject, combineLatest, Observable, Subscription } from 'rxjs';
 import { distinctUntilChanged, map, take } from 'rxjs/operators';
 import { RunTreePanelComponent } from '../../core/components/features/chat/run-tree/run-tree-panel.component';
 import { GraphDataService } from '../../core/services/process/selectors/graph.selector';
+import {
+  RunGraphService,
+  waitingSeatRuns,
+} from '../../core/services/process/selectors/run-graph.selector';
 import { SelectionService } from '../../core/services/process/ui-state/selection.service';
 import { RunSelectionState } from '../../core/services/process/ui-state/run-selection';
 import { RunInspectorComponent } from '../../core/components/features/run-inspector/run-inspector.component';
@@ -197,6 +201,22 @@ export class ProcessComponent implements OnChanges, AfterViewInit, OnDestroy {
   );
 
   visualizationMode$ = new BehaviorSubject<string>('team');
+
+  /** Process-scoped like `GraphDataService`; injected, never re-provided. */
+  private readonly runGraph = inject(RunGraphService);
+
+  /**
+   * The counts drawn on the inspector's tabs: the Team tab carries the seat
+   * questions waiting for an answer. The SAME list the Team panel's cards
+   * count (`waitingSeatRuns`), so the badge and the cards cannot disagree, and
+   * a seat's reply landing on the log drops it whichever surface sent it.
+   */
+  inspectorBadges$: Observable<Readonly<Record<string, number>>> =
+    this.runGraph.graph$.pipe(
+      map((g) => waitingSeatRuns(g).length),
+      distinctUntilChanged(),
+      map((team) => ({ team })),
+    );
 
   /**
    * The tabs this deployment, for this team, offers.

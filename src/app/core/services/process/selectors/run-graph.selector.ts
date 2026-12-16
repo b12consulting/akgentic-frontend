@@ -545,6 +545,42 @@ export function runStatus(graph: RunGraph, key: RunKey): RunStatus | null {
   return run.steps.some((s) => s.kind === 'sent') ? 'answered' : 'waiting';
 }
 
+/** Every seat run still waiting for its answer, in `runs` insertion order —
+ *  start order, oldest first. The entry point's runs and every agent run are
+ *  not seat runs, so they never appear. The Team tab's badge counts it and the
+ *  seat cards count it per seat: one list, so the two cannot disagree. */
+export function waitingSeatRuns(graph: RunGraph): Run[] {
+  return [...graph.runs.values()].filter(
+    (r) => r.seat && runStatus(graph, r.key) === 'waiting',
+  );
+}
+
+/** What answering a waiting seat run needs: the seat, the answer key and,
+ *  when the loaded log holds it, the question. */
+export interface SeatQuestion {
+  key: RunKey;
+  seat: ActorAddress;
+  /** The question's INNER id — a seat run's `message_id` (ADR-037 §D4) — the
+   *  key the answer is posted under. Never an envelope id, never a run key. */
+  messageId: string;
+  /** `null` when a replay started after the question was asked. */
+  question: RunMessage | null;
+}
+
+/** The question a waiting seat run holds, for the answer dialog. `null` for an
+ *  unknown key and for a run that is not `waiting`. Every surface that answers
+ *  a seat (the run tree's Answer, the Team tab's Reply) reads it here. */
+export function seatQuestion(graph: RunGraph, key: RunKey): SeatQuestion | null {
+  const run = graph.runs.get(key);
+  if (run === undefined || runStatus(graph, key) !== 'waiting') return null;
+  return {
+    key,
+    seat: run.agent,
+    messageId: run.message_id,
+    question: graph.messages.get(run.message_id) ?? null,
+  };
+}
+
 /**
  * RunGraphService — Epic 55 (ADR-037 §D10). A projection over
  * `MessageLogService.log$`, in the shape of `ChatService.chat$`: it re-folds

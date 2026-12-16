@@ -24,8 +24,21 @@ import { IngestionService } from '../../core/services/process/event/ingestion.se
 import { SelectionService } from '../../core/services/process/ui-state/selection.service';
 import { RunSelectionState } from '../../core/services/process/ui-state/run-selection';
 import { TraceFoldState } from '../../core/services/process/ui-state/trace-fold-state';
-import { RunGraph, runGraphFold, runKey } from '../../core/services/process/selectors/run-graph.selector';
-import { HUMAN, MANAGER, received, sent } from '../../../testing/run-log-builders';
+import {
+  RunGraph,
+  runGraphFold,
+  RunGraphService,
+  runKey,
+} from '../../core/services/process/selectors/run-graph.selector';
+import { ENTRY_NAME } from '../../core/services/process/selectors/entry-name';
+import {
+  HUMAN,
+  HUMAN_SUPPORT,
+  MANAGER,
+  processed,
+  received,
+  sent,
+} from '../../../testing/run-log-builders';
 import {
   KG_ACTOR_NAME,
   ToolPresenceService,
@@ -216,6 +229,9 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
         // pipeline so the unit test exercises the same path the production
         // code will on home→process navigation.
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -271,6 +287,40 @@ describe('ProcessComponent (Story 6.2 — log-driven presence)', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  /**
+   * Epic 66: the Team tab's badge counts the seat questions waiting for an
+   * answer, read from the run graph, and reaches `<app-inspector [badges]>`.
+   */
+  it('(Epic 66) binds the waiting seat questions as the Team tab badge', () => {
+    // The inspector is a custom element under this fixture's schema, so the
+    // binding lands as a DOM property.
+    const inspector = (): { badges?: Readonly<Record<string, number>> } =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-inspector') as unknown as {
+        badges?: Readonly<Record<string, number>>;
+      };
+    expect(inspector().badges).toEqual({ team: 0 });
+
+    log.appendAll([
+      received('U1', MANAGER, 1),
+      sent('Q1', MANAGER, HUMAN_SUPPORT, 'U1', 2),
+      received('Q1', HUMAN_SUPPORT, 3),
+      processed('Q1', HUMAN_SUPPORT, 4),
+    ]);
+    fixture.detectChanges();
+    expect(inspector().badges).toEqual({ team: 1 });
+
+    // The seat's reply lands on the log: the count drops.
+    log.appendAll([sent('R1', HUMAN_SUPPORT, MANAGER, 'Q1', 5)]);
+    fixture.detectChanges();
+    expect(inspector().badges).toEqual({ team: 0 });
+  });
+
+  it('(Epic 66) binds the open team id on the Team panel', () => {
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('app-team-panel');
+    // A custom element under the schema: the binding lands as a property.
+    expect((panel as unknown as { processId?: string }).processId).toBe(component.processId);
   });
 
   /**
@@ -695,6 +745,9 @@ describe('ProcessComponent (Story 10-2 — single-fetch navigation)', () => {
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -828,6 +881,9 @@ describe('ProcessComponent (Story 52-1 — team id as an input)', () => {
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -1124,6 +1180,9 @@ describe('ProcessComponent (R3 — arrangeable, resizable panes)', () => {
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -1761,6 +1820,9 @@ describe('ProcessComponent — hiding inspector tabs per deployment (W18b)', () 
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,
@@ -1882,6 +1944,9 @@ describe('ProcessComponent — a run selection opens the Run tab (Epic 55)', () 
       providers: [
         provideTranslateTesting(),
         MessageLogService,
+        // The inspector's badge reads the run graph (Epic 66).
+        RunGraphService,
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         ToolPresenceService,
         KGStateReducer,
         WorkspaceRegistryService,

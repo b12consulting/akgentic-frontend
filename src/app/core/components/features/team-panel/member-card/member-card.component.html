@@ -6,7 +6,12 @@
   it, and a keyboard user reaches it with one Tab and opens it with Enter or
   Space, as with any native button.
 
-  `[style.--akg-depth]` publishes THE DEPTH, not the offset. The row says how
+  A HUMAN SEAT IS NOT A CONTROL. The Member tab lists agents only, so a seat's
+  card draws the same face in a plain element and emits nothing — as the human
+  card does. What a seat offers is its Reply, below.
+
+  `[style.--akg-depth]` publishes THE DEPTH, not the offset, on the ROW, so the
+  indent covers the card and the waiting line under it alike. The row says how
   many steps in it is and the stylesheet decides how wide a step is
   (`--akg-member-indent`), so the size of the indent has exactly one owner.
   Binding the computed pixels here is what made that token dead: a deployment
@@ -20,16 +25,48 @@
   what you scan, and a 6px dot changing opacity is not something the eye
   catches in a list of ten.
 -->
-<button
-  type="button"
-  class="member-card"
-  [class.supervisor]="member.kind === 'supervisor'"
-  [class.worker]="member.kind === 'worker'"
-  [class.working]="member.active"
-  [style.--akg-depth]="member.depth"
-  [attr.aria-label]="'inspector.openMemberDetails' | translate : { agent: member.label }"
-  (click)="onSelect()"
->
+<div class="member-row" [style.--akg-depth]="member.depth">
+  @if (member.kind === 'seat') {
+    <div class="member-card seat" [class.working]="member.active">
+      <ng-container *ngTemplateOutlet="face"></ng-container>
+    </div>
+  } @else {
+    <button
+      type="button"
+      class="member-card"
+      [class.supervisor]="member.kind === 'supervisor'"
+      [class.worker]="member.kind === 'worker'"
+      [class.working]="member.active"
+      [attr.aria-label]="'inspector.openMemberDetails' | translate : { agent: member.label }"
+      (click)="onSelect()"
+    >
+      <ng-container *ngTemplateOutlet="face"></ng-container>
+    </button>
+  }
+
+  <!--
+    The seat's questions, and the way to answer them. A SIBLING of the card,
+    never inside it: a button inside a button is invalid HTML, and its click
+    would bubble into the card's and open the Member tab as well.
+  -->
+  @if (member.waiting > 0) {
+    <div class="member-waiting">
+      <span class="member-waiting__count">{{
+        waitingKey | translate : { count: member.waiting }
+      }}</span>
+      <button
+        type="button"
+        class="member-reply"
+        [attr.aria-label]="'inspector.replyAs' | translate : { seat: member.label }"
+        (click)="onReply()"
+      >
+        {{ 'inspector.reply' | translate }}
+      </button>
+    </div>
+  }
+</div>
+
+<ng-template #face>
   <!-- Decorative: the name beside it is what a screen reader should read, and
        an initial announced on its own is a letter with no meaning. -->
   <!--
@@ -61,4 +98,4 @@
         | translate
     "
   ></span>
-</button>
+</ng-template>

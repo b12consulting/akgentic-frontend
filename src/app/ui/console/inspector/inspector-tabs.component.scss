@@ -128,6 +128,39 @@
   min-width: 0;
 }
 
+/* The icon's box: the anchor the badge is positioned against. */
+.inspector-tabs__icon {
+  position: relative;
+  display: inline-flex;
+}
+
+/*
+ * A count on the icon — the Team tab's waiting seat questions.
+ *
+ * ABSOLUTELY POSITIONED, so it costs the tab no width: the seven-tab budget
+ * above is untouched by it. It overhangs the icon's top-right corner into the
+ * tab's own padding, which is where a count reads as belonging to that glyph.
+ * The accent fill is deliberate: the accent means "the product is doing
+ * something", and a question waiting for you is the team doing exactly that.
+ */
+.inspector-tabs__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  box-sizing: border-box;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: var(--akg-pill-radius);
+  background: var(--akg-accent-bright);
+  color: var(--akg-accent-fg);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* The name of the tab you are on. Ellipsised rather than wrapped: a two-line
    pill would change the strip's height as the user moved between tabs, and the
    full string is on the button's `title` and `aria-label` either way. */

@@ -6,17 +6,13 @@
 }
 
 /*
- * A member row.
- *
- * `<button>` reset first: the element is a button because the row is an
- * affordance, not because it wants a button's chrome. Everything a UA gives it
- * — its own font, its centred text, its border — is undone here, and the card
- * appearance is stated deliberately below.
+ * The row: the card, and — while a seat has questions waiting — the line under
+ * it. The INDENT is the row's, so the two move together.
  */
-.member-card {
+.member-row {
   display: flex;
-  align-items: center;
-  gap: 9px;
+  flex-direction: column;
+  gap: 4px;
   /* The full width of the pane, less its indent. `min-width: 0` is what lets
      it shrink: a block's automatic minimum is its content's, so without this
      the longest member name would push past the pane's right edge instead of
@@ -29,6 +25,23 @@
      binding gets a flat list rather than `calc()` failing to parse and the rule
      being dropped, which would silently un-indent every card in the pane. */
   margin-left: calc(var(--akg-depth, 0) * var(--akg-member-indent));
+}
+
+/*
+ * A member card.
+ *
+ * `<button>` reset first: the element is a button because the card is an
+ * affordance, not because it wants a button's chrome. Everything a UA gives it
+ * — its own font, its centred text, its border — is undone here, and the card
+ * appearance is stated deliberately below.
+ */
+.member-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding: 9px 12px;
   border: 1px solid var(--akg-surface-border);
   border-radius: var(--akg-card-radius);
@@ -41,6 +54,15 @@
 
 .member-card:hover {
   background: var(--akg-panel-hover);
+}
+
+/* A human seat's card is not a control: no pointer, no hover. */
+.member-card.seat {
+  cursor: default;
+}
+
+.member-card.seat:hover {
+  background: var(--akg-overlay-bg);
 }
 
 /*
@@ -81,6 +103,13 @@
 .worker .member-avatar {
   background: var(--akg-avatar-worker-bg);
   color: var(--akg-avatar-worker-fg);
+}
+
+/* A human seat wears the human card's warm tile: it is a person, not an
+   agent, and the human card above is the one that already says so. */
+.seat .member-avatar {
+  background: var(--akg-avatar-human-bg);
+  color: var(--akg-avatar-human-fg);
 }
 
 /* The ink for an agent-coloured tile, supervisor or worker. One value that
@@ -142,6 +171,50 @@
 
 .member-dot.idle {
   background: var(--akg-dot-idle);
+}
+
+/*
+ * A seat's waiting questions, and its Reply. Indented with the card (the row
+ * owns the indent), set in the card's own small type, and coloured from the
+ * same tokens: the line is the card's footnote, the button its one action.
+ */
+.member-waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-width: 0;
+}
+
+.member-waiting__count {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--akg-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-reply {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid var(--akg-surface-border);
+  border-radius: var(--akg-pill-radius);
+  background: var(--akg-overlay-bg);
+  color: var(--akg-text);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.member-reply:hover {
+  background: var(--akg-panel-hover);
+}
+
+.member-reply:focus-visible {
+  outline: none;
+  box-shadow: var(--akg-focus-ring);
 }
 
 /*

@@ -31,12 +31,15 @@ import {
   runKey,
   runsOf,
   runStatus,
+  seatQuestion,
   silent,
   TOOL_ARGUMENTS_PREVIEW_LENGTH,
   traceRootOf,
+  waitingSeatRuns,
 } from './run-graph.selector';
 import { buildPreview } from './chat-message.model';
 import { ENTRY_NAME } from './entry-name';
+import * as B from '../../../../../testing/run-log-builders';
 
 // ---------------------------------------------------------------------------
 // Builders: real wire shapes (message.types.ts). Timestamps are whole seconds
@@ -1175,5 +1178,101 @@ describe('the per-graph index', () => {
     );
     expect(childKeys(next, k('D1', EXPERT))).toEqual([k('D2', ASSISTANT)]);
     expect(childKeys(g, k('D1', EXPERT))).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The Team tab's reads: the waiting seat runs, and the question one holds.
+// Shared builders, so the seat is recognised by its `is_user_proxy` flag.
+// ---------------------------------------------------------------------------
+
+describe('waitingSeatRuns', () => {
+  const SEAT = B.HUMAN_SUPPORT;
+  /** @Manager asks the seat Q1 (waiting); the entry point's own run sits beside it. */
+  const asked: AkgenticMessage[] = [
+    B.sent('U1', B.HUMAN, B.MANAGER, null, 1),
+    B.received('U1', B.MANAGER, 2),
+    B.sent('Q1', B.MANAGER, SEAT, 'U1', 3),
+    B.received('Q1', SEAT, 4),
+    B.processed('Q1', SEAT, 5),
+    B.sent('A1', B.MANAGER, B.HUMAN, 'U1', 6),
+    B.received('A1', B.HUMAN, 7),
+    B.processed('A1', B.HUMAN, 8),
+  ];
+
+  it('lists a waiting seat run', () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    expect(waitingSeatRuns(g).map((r) => r.key)).toEqual([runKey('Q1', SEAT.agent_id)]);
+  });
+
+  it('drops the run once the seat has answered it', () => {
+    const g = runGraphFold([...asked, B.sent('R1', SEAT, B.MANAGER, 'Q1', 9)], B.ENTRY);
+    expect(waitingSeatRuns(g)).toEqual([]);
+  });
+
+  it("never lists the entry point's run nor an agent's run", () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    const agents = waitingSeatRuns(g).map((r) => r.agent.agent_id);
+    expect(agents).not.toContain(B.HUMAN.agent_id);
+    expect(agents).not.toContain(B.MANAGER.agent_id);
+    // The entry point's run is a human run, done and not a seat's.
+    expect(runStatus(g, runKey('A1', B.HUMAN.agent_id))).toBe('done');
+  });
+
+  it('returns two waiting runs oldest first', () => {
+    const g = runGraphFold(
+      [
+        ...asked,
+        B.sent('Q2', B.MANAGER, SEAT, 'U1', 9),
+        B.received('Q2', SEAT, 10),
+        B.processed('Q2', SEAT, 11),
+      ],
+      B.ENTRY,
+    );
+    expect(waitingSeatRuns(g).map((r) => r.message_id)).toEqual(['Q1', 'Q2']);
+  });
+});
+
+describe('seatQuestion', () => {
+  const SEAT = B.HUMAN_SUPPORT;
+  const asked: AkgenticMessage[] = [
+    B.received('U1', B.MANAGER, 1),
+    B.sent('Q1', B.MANAGER, SEAT, 'U1', 2),
+    B.received('Q1', SEAT, 3),
+    B.processed('Q1', SEAT, 4),
+  ];
+  const key = runKey('Q1', SEAT.agent_id);
+
+  it("reads a waiting run's seat, answer key and question", () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    const q = seatQuestion(g, key);
+    expect(q).not.toBeNull();
+    expect(q!.key).toBe(key);
+    expect(q!.seat).toEqual(SEAT);
+    // The question's INNER id, never its envelope id.
+    expect(q!.messageId).toBe('Q1');
+    expect(q!.messageId).not.toBe(B.envId('Q1', SEAT));
+    expect(q!.question?.id).toBe('Q1');
+    expect(q!.question?.content).toBe('content of Q1');
+  });
+
+  it('is null for an answered run', () => {
+    const g = runGraphFold([...asked, B.sent('R1', SEAT, B.MANAGER, 'Q1', 5)], B.ENTRY);
+    expect(seatQuestion(g, key)).toBeNull();
+  });
+
+  it('is null for an unknown key', () => {
+    const g = runGraphFold(asked, B.ENTRY);
+    expect(seatQuestion(g, runKey('nope', SEAT.agent_id))).toBeNull();
+  });
+
+  it('keeps the answer key when the question is not in the loaded log', () => {
+    // A replay that starts after the question was asked: the seat's run is
+    // there, the `sent` that carried the question is not.
+    const g = runGraphFold([B.received('Q9', SEAT, 1)], B.ENTRY);
+    const q = seatQuestion(g, runKey('Q9', SEAT.agent_id));
+    expect(q).not.toBeNull();
+    expect(q!.question).toBeNull();
+    expect(q!.messageId).toBe('Q9');
   });
 });

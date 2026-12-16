@@ -37,6 +37,7 @@ import {
   RunKey,
   RunMessage,
   runStatus,
+  seatQuestion,
 } from '../../../../services/process/selectors/run-graph.selector';
 import {
   isYourMessage,
@@ -370,18 +371,17 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   // The tree's outputs
   // ---------------------------------------------------------------------------
 
-  /** A waiting seat's Answer button: the seat, the answer key and, when the
-   *  log holds it, the question. A seat run's `message_id` IS the question's
-   *  inner id (ADR-037 §D4), so a replay that starts after the question was
-   *  asked can still answer it: the dialog then says the question is not in
-   *  the loaded log. */
+  /** A waiting seat's Answer button: the dialog's inputs come from
+   *  `seatQuestion`, the one answer path the Team tab's Reply reads too. A
+   *  replay that starts after the question was asked can still answer it: the
+   *  dialog then says the question is not in the loaded log. */
   onAnswer(key: RunKey): void {
-    const run = this.graph.runs.get(key);
-    if (run === undefined || runStatus(this.graph, key) !== 'waiting') return;
-    this.answerKey = key;
-    this.answerSeat = run.agent;
-    this.answerMessageId = run.message_id;
-    this.answerQuestion = this.graph.messages.get(run.message_id) ?? null;
+    const q = seatQuestion(this.graph, key);
+    if (q === null) return;
+    this.answerKey = q.key;
+    this.answerSeat = q.seat;
+    this.answerMessageId = q.messageId;
+    this.answerQuestion = q.question;
     this.answerVisible = true;
   }
 

@@ -23,7 +23,9 @@
             view.human.initial
           }}</span>
           <span class="human-body">
-            <span class="human-name">{{ "inspector.human" | translate }}</span>
+            <!-- The entry point's own name: a team whose entry point is not
+                 @Human shows the name it has. -->
+            <span class="human-name">{{ view.human.label }}</span>
             <span class="human-sub">{{
               "inspector.humanSub" | translate: { team: view.humanTeam }
             }}</span>
@@ -36,10 +38,15 @@
       <!--
         A member card opens that agent in the Member tab. `selected` is
         re-emitted for the host to route; the human card above is not a
-        control, because the Member tab lists agents only.
+        control, and neither is a seat's card, because the Member tab lists
+        agents only. A seat's Reply opens the answer dialog below.
       -->
       @for (member of view.members; track member.id) {
-        <app-member-card [member]="member" (selected)="memberSelected.emit($event)" />
+        <app-member-card
+          [member]="member"
+          (selected)="memberSelected.emit($event)"
+          (reply)="onReply($event)"
+        />
       }
 
       <app-tool-chips [tools]="view.tools" />
@@ -52,3 +59,14 @@
     </div>
   }
 }
+
+<!-- One dialog for every seat: Reply fills it from `seatQuestion`. Outside the
+     view block, so a roster re-emission never tears it down mid-answer. -->
+<app-seat-answer-dialog
+  [visible]="answer() !== null"
+  [seat]="answer()?.seat ?? null"
+  [question]="answer()?.question ?? null"
+  [messageId]="answer()?.messageId ?? null"
+  (visibleChange)="onAnswerVisibleChange($event)"
+  (send)="onSeatAnswer($event)"
+/>

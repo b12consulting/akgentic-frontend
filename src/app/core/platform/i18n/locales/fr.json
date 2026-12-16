@@ -342,13 +342,18 @@
       "title": "Ce panneau manque de place",
       "blurb": "Faites glisser la séparation pour élargir le panneau, ou repliez la liste des équipes. Les autres sections tiennent ici."
     },
-    "human": "@Humain",
     "humanSub": "Vous · Équipe {{team}}",
     "role": {
       "supervisor": "Superviseur",
       "worker": "Exécutant",
-      "member": "Membre"
+      "member": "Membre",
+      "seat": "Siège humain"
     },
+    "waiting": "{{count}} en attente",
+    "questionsWaitingOne": "{{count}} question en attente",
+    "questionsWaitingMany": "{{count}} questions en attente",
+    "reply": "Répondre",
+    "replyAs": "Répondre en tant que {{seat}}",
     "memberActive": "Actif",
     "memberIdle": "Inactif",
     "tools": "Outils",

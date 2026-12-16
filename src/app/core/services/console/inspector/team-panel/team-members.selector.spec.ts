@@ -2,9 +2,19 @@ import {
   buildInspectorTeam,
   inspectorTeamsEqual,
   MAX_MEMBER_DEPTH,
+  waitingBySeat,
 } from './team-members.selector';
 import { NodeInterface } from '../../../process/models/types';
 import { HUMAN_ROLE } from '../../../process/selectors/graph.selector';
+import { runGraphFold, waitingSeatRuns } from '../../../process/selectors/run-graph.selector';
+import {
+  ENTRY,
+  HUMAN_SUPPORT,
+  MANAGER,
+  processed,
+  received,
+  sent,
+} from '../../../../../../testing/run-log-builders';
 
 /** A graph node with only the fields this selector reads spelled out. */
 function node(overrides: Partial<NodeInterface> & { name: string }): NodeInterface {
@@ -131,6 +141,35 @@ describe('buildInspectorTeam', () => {
     });
   });
 
+  describe('human seats', () => {
+    it('places a seat under the agent that hired it, as a seat', () => {
+      const view = buildInspectorTeam([
+        node({ name: 'boss', actorName: '@Manager' }),
+        node({ name: 'seat', actorName: '@Support', isUserProxy: true, isEntryPoint: false, parentId: 'boss' }),
+      ]);
+
+      expect(view.members.map((m) => [m.id, m.depth, m.kind])).toEqual([
+        ['boss', 0, 'supervisor'],
+        ['seat', 1, 'seat'],
+      ]);
+      expect(view.members[1].roleKey).toBe('inspector.role.seat');
+    });
+
+    it('a seat with a child stays a seat, and the child sits under it', () => {
+      const view = buildInspectorTeam([
+        node({ name: 'boss', actorName: '@Manager' }),
+        node({ name: 'seat', actorName: '@Support', isUserProxy: true, parentId: 'boss' }),
+        node({ name: 'helper', actorName: '@Helper', parentId: 'seat' }),
+      ]);
+
+      expect(view.members.map((m) => [m.id, m.depth, m.kind])).toEqual([
+        ['boss', 0, 'supervisor'],
+        ['seat', 1, 'seat'],
+        ['helper', 2, 'worker'],
+      ]);
+    });
+  });
+
   describe('partitioning', () => {
     it('extracts the human node and keeps it out of the member list', () => {
       const view = buildInspectorTeam([
@@ -152,6 +191,38 @@ describe('buildInspectorTeam', () => {
       ]);
 
       expect(view.members.map((m) => m.depth)).toEqual([0]);
+    });
+
+    it('keeps the entry point alone on the human card and a seat in the members', () => {
+      const view = buildInspectorTeam([
+        node({ name: 'me', actorName: '@Human', isUserProxy: true, isEntryPoint: true }),
+        node({ name: 'boss', actorName: '@Manager' }),
+        node({ name: 's1', actorName: '@Support', isUserProxy: true, parentId: 'boss' }),
+        node({ name: 's2', actorName: '@Legal', isUserProxy: true, parentId: 'boss' }),
+      ]);
+
+      expect(view.human?.id).toBe('me');
+      expect(view.members.map((m) => m.id)).toEqual(['boss', 's1', 's2']);
+    });
+
+    it('does not put a seat on the human card, even when it comes first', () => {
+      // "First human wins" applied to every user proxy would hand the card to
+      // whichever seat the log announced before the entry point.
+      const view = buildInspectorTeam([
+        node({ name: 'seat', actorName: '@Support', isUserProxy: true }),
+        node({ name: 'me', actorName: '@Operator', isUserProxy: true, isEntryPoint: true }),
+      ]);
+
+      expect(view.human?.id).toBe('me');
+      expect(view.members.map((m) => m.id)).toEqual(['seat']);
+    });
+
+    it("labels the human card with the entry point's own name", () => {
+      const view = buildInspectorTeam([
+        node({ name: 'op', actorName: '@Operator', isUserProxy: true, isEntryPoint: true }),
+      ]);
+
+      expect(view.human?.label).toBe('@Operator');
     });
 
     it('reports no human and no team when the graph has none yet', () => {
@@ -261,6 +332,26 @@ describe('buildInspectorTeam', () => {
       expect(view.members[0].active).toBeFalse();
     });
 
+    it('carries each member its waiting count, defaulting to 0', () => {
+      const view = buildInspectorTeam(
+        [
+          node({ name: 'me', actorName: '@Human', isUserProxy: true, isEntryPoint: true }),
+          node({ name: 'boss', actorName: '@Manager' }),
+          node({ name: 'seat', actorName: '@Support', isUserProxy: true, parentId: 'boss' }),
+        ],
+        undefined,
+        new Map([['seat', 2], ['me', 5]]),
+      );
+
+      expect(view.members.find((m) => m.id === 'seat')?.waiting).toBe(2);
+      expect(view.members.find((m) => m.id === 'boss')?.waiting).toBe(0);
+      // The human card waits on nothing, whatever the map says.
+      expect(view.human?.waiting).toBe(0);
+      // No map at all: everyone is 0.
+      const bare = buildInspectorTeam([node({ name: 'a', actorName: 'A' })]);
+      expect(bare.members[0].waiting).toBe(0);
+    });
+
     it('gives the human a neutral role key rather than a structural one', () => {
       const view = buildInspectorTeam([
         node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
@@ -318,6 +409,17 @@ describe('inspectorTeamsEqual', () => {
     expect(inspectorTeamsEqual(before, after)).toBe(false);
   });
 
+  it('fails when only a member\'s waiting count differs', () => {
+    const seatNodes = [
+      node({ name: 'boss', actorName: '@Manager' }),
+      node({ name: 'seat', actorName: '@Support', isUserProxy: true, parentId: 'boss' }),
+    ];
+    const before = buildInspectorTeam(seatNodes, undefined, new Map());
+    const after = buildInspectorTeam(seatNodes, undefined, new Map([['seat', 1]]));
+
+    expect(inspectorTeamsEqual(before, after)).toBe(false);
+  });
+
   it('fails when the human appears', () => {
     const before = buildInspectorTeam(nodes);
     const after = buildInspectorTeam([
@@ -326,5 +428,31 @@ describe('inspectorTeamsEqual', () => {
     ]);
 
     expect(inspectorTeamsEqual(before, after)).toBe(false);
+  });
+});
+
+describe('waitingBySeat', () => {
+  it('counts the waiting runs per seat agent_id', () => {
+    const g = runGraphFold(
+      [
+        received('U1', MANAGER, 1),
+        sent('Q1', MANAGER, HUMAN_SUPPORT, 'U1', 2),
+        received('Q1', HUMAN_SUPPORT, 3),
+        processed('Q1', HUMAN_SUPPORT, 4),
+        sent('Q2', MANAGER, HUMAN_SUPPORT, 'U1', 5),
+        received('Q2', HUMAN_SUPPORT, 6),
+        processed('Q2', HUMAN_SUPPORT, 7),
+      ],
+      ENTRY,
+    );
+
+    const counts = waitingBySeat(waitingSeatRuns(g));
+
+    expect(counts.get(HUMAN_SUPPORT.agent_id)).toBe(2);
+    expect(counts.size).toBe(1);
+  });
+
+  it('is empty for no runs', () => {
+    expect(waitingBySeat([]).size).toBe(0);
   });
 });
