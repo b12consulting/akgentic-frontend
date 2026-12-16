@@ -74,7 +74,6 @@ function baseSender(name: string) {
     name,
     role: 'Tool',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -124,7 +123,6 @@ function makeWorkspaceAttached(id: string, agentName: string): EventMessage {
       role: 'Orchestrator',
       team_id: 'team-1',
       squad_id: 's1',
-      user_message: false,
     },
     display_type: 'other',
     content: null,
@@ -1871,7 +1869,7 @@ describe('ProcessComponent — a run selection opens the Run tab (Epic 55)', () 
   const graph: RunGraph = runGraphFold([
     sent('U1', HUMAN, MANAGER, null, 1),
     received('U1', MANAGER, 2),
-  ]);
+  ], '@Human');
   const U1 = runKey('U1', MANAGER.agent_id);
 
   async function mount(options: {

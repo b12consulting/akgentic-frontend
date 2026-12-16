@@ -51,6 +51,17 @@ export interface TeamResponse {
    * mapping normalises both to `null` and the table renders its placeholder.
    */
   description?: string | null;
+  /**
+   * The team's entry point — the agent that receives external messages, the
+   * user's own seat — or `null` when the server did not say.
+   *
+   * OPTIONAL *and* nullable, like `metadata`: a server predating the field
+   * does not send the key at all, and a server may send `null`. Both mean the
+   * same thing — OLDER SERVER, FALL BACK — and the fallback lives in exactly
+   * one place, `entryPointName` (`actor-kind.ts`). `name` is the spawned name,
+   * as on `ActorAddress.name`.
+   */
+  entry_point?: { name: string; role: string } | null;
 }
 
 /**
@@ -148,6 +159,11 @@ export interface TeamContext {
    * especially that `null` and absent both mean UNKNOWN, not idle.
    */
   working?: boolean | null;
+  /**
+   * Carried through from `TeamResponse.entry_point`, absent normalised to
+   * `null`. See there; read it only through `entryPointName`.
+   */
+  entry_point?: { name: string; role: string } | null;
 }
 
 /**
@@ -382,6 +398,8 @@ export function toTeamContext(response: TeamResponse): TeamContext {
     // `??`, not `||`: `false` is a REAL answer here (idle) and must survive
     // the mapping. Absent normalises to `null` because both spell UNKNOWN.
     working: response.working ?? null,
+    // Absent and `null` both mean "older server"; `entryPointName` falls back.
+    entry_point: response.entry_point ?? null,
   };
 }
 

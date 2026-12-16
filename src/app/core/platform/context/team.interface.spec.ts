@@ -69,6 +69,18 @@ describe('toTeamContext — description carry-through (58-1)', () => {
   });
 });
 
+describe('toTeamContext — entry-point carry-through (66-1)', () => {
+  it("carries the server's entry point through", () => {
+    const entry_point = { name: '@Operator', role: 'Operator' };
+    expect(toTeamContext(makeResponse({ entry_point })).entry_point).toEqual(entry_point);
+  });
+
+  it('normalises both "older server" spellings — absent and null — to null', () => {
+    expect(toTeamContext(makeResponse({ entry_point: null })).entry_point).toBeNull();
+    expect(toTeamContext(makeResponse()).entry_point).toBeNull();
+  });
+});
+
 describe('isStaleFrame / parseServerTimestamp (58-2)', () => {
   const FRAME = '2026-10-02T10:00:00Z';
 

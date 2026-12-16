@@ -24,7 +24,7 @@ import {
 } from './run-graph.selector';
 import { describeStep } from './step-narration';
 import { isEntryPointRun, traceDuration } from './trace-summary';
-import { excerpt, isEntryPoint, tookInCount } from './trace-tree';
+import { excerpt, tookInCount } from './trace-tree';
 
 /**
  * The inspector's Run tab (Epic 55, ADR-037 §D9), as data.
@@ -311,7 +311,7 @@ function withFoldSummaries(rows: MiniTreeRow[]): MiniTreeRow[] {
 function leavesOf(graph: RunGraph, run: Run): MiniLeaf[] {
   const leaves: MiniLeaf[] = [];
   for (const step of run.steps) {
-    if (step.kind !== 'sent' || isEntryPoint(step.recipient)) continue;
+    if (step.kind !== 'sent' || step.to_entry_point) continue;
     if (graph.runs.has(runKey(step.message_id, step.recipient.agent_id))) continue;
     const absorbedBy = graph.messages.get(step.message_id)?.absorbed_by;
     const by = absorbedBy ? graph.runs.get(absorbedBy) : undefined;
@@ -333,7 +333,7 @@ export function miniTreeRoot(graph: RunGraph, rows: readonly MiniTreeRow[]): Min
   if (top === undefined || trigger === undefined) return null;
   return {
     from: trigger.sender,
-    fromYou: isEntryPoint(trigger.sender),
+    fromYou: trigger.from_entry_point,
     to: top.run.agent,
     shortId: shortId(top.run.message_id),
   };

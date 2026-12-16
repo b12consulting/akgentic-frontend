@@ -41,7 +41,7 @@ import { ApiService } from '../../../../platform/http/api.service';
 import { FetchFailure } from '../../../../platform/http/fetch.service';
 import { ChatService } from '../../../../services/process/selectors/chat.selector';
 import { ContextService } from '../../../../platform/context/context.service';
-import { GraphDataService, HUMAN_ROLE } from '../../../../services/process/selectors/graph.selector';
+import { GraphDataService } from '../../../../services/process/selectors/graph.selector';
 import { IngestionService } from '../../../../services/process/event/ingestion.service';
 
 import {
@@ -49,8 +49,10 @@ import {
   TokenUsageSelector,
 } from '../../../../services/process/selectors/token-usage.selector';
 
-import { ENTRY_POINT_NAME } from '../../../../services/process/selectors/chat-message.model';
-import { defaultRecipientName } from '../../../../services/process/selectors/actor-kind';
+import {
+  defaultRecipientName,
+  isHumanNode,
+} from '../../../../services/process/selectors/actor-kind';
 import { CommandArg, CommandDescriptor } from '../../../../protocol/message.types';
 import { NodeInterface } from '../../../../services/process/models/types';
 
@@ -309,8 +311,10 @@ export class ProcessUserInputComponent implements OnInit, AfterViewInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((nodes) => {
         this.nodes = nodes;
+        // Send-to / mention list: every `@` actor but the entry point, read
+        // from the graph fold's stamp (never a name comparison).
         const agents = nodes.filter(
-          (n) => n.actorName.startsWith('@') && n.actorName !== ENTRY_POINT_NAME,
+          (n) => n.actorName.startsWith('@') && !n.isEntryPoint,
         );
 
         this.mentionItems = agents.map((node) => ({
@@ -332,10 +336,10 @@ export class ProcessUserInputComponent implements OnInit, AfterViewInit {
         // "Send as" human selector (Story 7-1, revised Story 7-3): populate
         // humanAgents / humanAgentOptions from the same emission. Visibility is
         // template-driven by humanAgents.length > 1. Routing wiring is
-        // Story 7-2. Story 7-3 drops the actorName !== ENTRY_POINT_NAME clause
-        // so @Human is a first-class selectable sender (ADR-007 Revision
-        // 2026-04-15, FR2 amendment).
-        this.humanAgents = nodes.filter((n) => n.role === HUMAN_ROLE);
+        // Story 7-2. Story 7-3 made the entry point a first-class selectable
+        // sender (ADR-007 Revision 2026-04-15, FR2 amendment). Every user-proxy
+        // node, whatever its catalog role (a `HumanSupport` seat included).
+        this.humanAgents = nodes.filter(isHumanNode);
         this.humanAgentOptions = this.humanAgents.map((n) => ({
           label: makeAgentNameUserFriendly(n.actorName),
           value: n.actorName,
@@ -581,7 +585,7 @@ export class ProcessUserInputComponent implements OnInit, AfterViewInit {
   /**
    * ADR-013 §3 — supervisor / entry-point default for the main chat when no
    * "Send to" recipient is selected. Derived from existing graph state (no new
-   * backend field): the agent whose parent is the `@Human` entry-point node.
+   * backend field): the agent whose parent is the entry-point node.
    * Falls back to the first non-human agent when the parent link is absent,
    * and to null when no candidate agent exists.
    */
@@ -590,7 +594,7 @@ export class ProcessUserInputComponent implements OnInit, AfterViewInit {
     // asking it too — the composer asks in order to ROUTE, the transcript in
     // order to decide whether a recipient is worth naming. Two copies would
     // caption ordinary turns and fall silent on deliberate ones.
-    return defaultRecipientName(this.nodes, ENTRY_POINT_NAME);
+    return defaultRecipientName(this.nodes);
   }
 
   /**

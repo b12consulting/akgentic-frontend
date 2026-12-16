@@ -38,7 +38,7 @@ describe('RunSelectionState', () => {
   });
 
   it('opens the closed card, reveals its waiting seat, expands the path, selects', () => {
-    const graph: RunGraph = runGraphFold(CASE_5_VARIANT);
+    const graph: RunGraph = runGraphFold(CASE_5_VARIANT, '@Human');
     const root = runKey('U1', M);
     const target = runKey('D2', A);
     selection.select(graph, target, 'tree');
@@ -52,7 +52,7 @@ describe('RunSelectionState', () => {
   });
 
   it('reveals a node three levels down', () => {
-    const graph = runGraphFold(CASE_5);
+    const graph = runGraphFold(CASE_5, '@Human');
     const root = runKey('U1', M);
     selection.select(graph, runKey('C', E), 'provenance');
     for (const key of [root, runKey('D1', E), runKey('D2', A), runKey('C', E)]) {
@@ -61,7 +61,7 @@ describe('RunSelectionState', () => {
   });
 
   it('on an open card: no seat reveal, and a user-folded sibling stays folded', () => {
-    const graph = runGraphFold(CASE_5_VARIANT);
+    const graph = runGraphFold(CASE_5_VARIANT, '@Human');
     const root = runKey('U1', M);
     // Opened with its seat revealed (D1 expanded), then the reader folds D1.
     folds.open(root, [runKey('D1', E), root]);
@@ -81,7 +81,7 @@ describe('RunSelectionState', () => {
       sent('U9', HUMAN, MANAGER, null, 22),
       received('U9', MANAGER, 23),
     ];
-    const graph = runGraphFold(log);
+    const graph = runGraphFold(log, '@Human');
     folds.open(runKey('U8', M));
     // The reader folded the other open card's root: the selection keeps it so.
     folds.toggleNode(runKey('U8', M), runKey('U8', M));
@@ -92,7 +92,7 @@ describe('RunSelectionState', () => {
   });
 
   it('emits once per call, including twice for the same key', () => {
-    const graph = runGraphFold(CASE_5);
+    const graph = runGraphFold(CASE_5, '@Human');
     selection.select(graph, runKey('S', S), 'tree');
     selection.select(graph, runKey('S', S), 'tree');
     expect(events.length).toBe(2);
@@ -100,21 +100,21 @@ describe('RunSelectionState', () => {
   });
 
   it('case 4: a run in a trace continued from your reply opens THAT card', () => {
-    const graph = runGraphFold(CASE_4);
+    const graph = runGraphFold(CASE_4, '@Human');
     selection.select(graph, runKey('U2', M), 'provenance');
     expect(folds.isOpen(runKey('U2', M))).toBeTrue();
     expect(folds.isOpen(runKey('U1', M))).toBeFalse();
   });
 
   it('a late subscriber is not replayed a past selection', () => {
-    selection.select(runGraphFold(CASE_5), runKey('S', S), 'tree');
+    selection.select(runGraphFold(CASE_5, '@Human'), runKey('S', S), 'tree');
     const late: RunSelection[] = [];
     selection.selections$.subscribe((e) => late.push(e));
     expect(late).toEqual([]);
   });
 
   it('reset clears the selection and emits nothing', () => {
-    selection.select(runGraphFold(CASE_5), runKey('S', S), 'tree');
+    selection.select(runGraphFold(CASE_5, '@Human'), runKey('S', S), 'tree');
     events.length = 0;
     selection.reset();
     expect(selection.selected()).toBeNull();

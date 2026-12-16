@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { distinctUntilChanged, map, Observable, shareReplay } from 'rxjs';
 
+import { ContextService } from '../../../platform/context/context.service';
 import { Akgent, AkgentService } from '../../akgent.service';
 import { ConnectionToast } from '../event/connection-toast';
 import { IngestionService } from '../event/ingestion.service';
@@ -17,8 +18,10 @@ import { TeamSocket } from '../event/team-socket';
 import { TeamStatusReactor } from '../event/team-status-reactor';
 import { TeamDescriptionReactor } from '../event/team-description-reactor';
 import { WakeUpSource } from '../event/wake-up-source';
+import { entryPointName } from '../selectors/actor-kind';
 import { AgentsByIdService } from '../selectors/agents-by-id.selector';
 import { ChatService } from '../selectors/chat.selector';
+import { ENTRY_NAME } from '../selectors/entry-name';
 import { GraphDataService } from '../selectors/graph.selector';
 import { KGStateReducer } from '../selectors/knowledge-graph.selector';
 import { RunGraphService } from '../selectors/run-graph.selector';
@@ -36,9 +39,10 @@ import { TraceFoldState } from '../ui-state/trace-fold-state';
 /**
  * THE TEAM'S SERVICES, SCOPED TO THE ROUTE RATHER THAN TO A COMPONENT.
  *
- * It holds THIRTY entries: twenty-nine service classes — the team's
- * stack — and one factory provider, `SELECTED_AGENT_ID`, which hands the event
- * tier the root-scoped member selection it may not import directly.
+ * It holds THIRTY-ONE entries: twenty-nine service classes — the team's
+ * stack — and two factory providers: `SELECTED_AGENT_ID`, which hands the event
+ * tier the root-scoped member selection it may not import directly, and
+ * `ENTRY_NAME`, the open team's entry-point name the classifying folds read.
  *
  * All of those service classes but `WakeUpSource` (Story 63-1) used to be the
  * `process/:id` route's providers, and every component that wanted one
@@ -195,6 +199,21 @@ export const PROCESS_PROVIDERS = [
   // `providedIn: 'root'` — it shares the team-scoped log lifecycle, so a team
   // switch destroys it and the usage pill always reads THIS team's totals.
   TokenUsageSelector,
+  // Epic 66: the open team's entry-point name, read by the three folds that
+  // classify actors (GraphDataService, ChatService, RunGraphService). A factory
+  // over the root-scoped ContextService, like SELECTED_AGENT_ID. The fallback
+  // lives in `entryPointName`; `distinctUntilChanged` AFTER it, so a team-list
+  // refresh that keeps the same name re-folds nothing. `shareReplay` because
+  // three folds subscribe and each must get the current name at subscription.
+  {
+    provide: ENTRY_NAME,
+    useFactory: (): Observable<string> =>
+      inject(ContextService).currentTeam$.pipe(
+        map(entryPointName),
+        distinctUntilChanged(),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      ),
+  },
   GraphDataService,
   ChatService,
   // Epic 55 (ADR-037 §D10): the run graph, a pure fold over `log$` beside

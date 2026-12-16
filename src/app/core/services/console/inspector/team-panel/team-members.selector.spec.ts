@@ -15,7 +15,8 @@ function node(overrides: Partial<NodeInterface> & { name: string }): NodeInterfa
     squadId: 's1',
     symbol: 'roundRect',
     category: 0,
-    userMessage: false,
+    isUserProxy: false,
+    isEntryPoint: false,
     ...overrides,
   };
 }
@@ -133,7 +134,7 @@ describe('buildInspectorTeam', () => {
   describe('partitioning', () => {
     it('extracts the human node and keeps it out of the member list', () => {
       const view = buildInspectorTeam([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, category: 2 }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true, category: 2 }),
         node({ name: 'a', actorName: 'Agent-Worker-0' }),
       ]);
 
@@ -146,7 +147,7 @@ describe('buildInspectorTeam', () => {
       // The human is rendered as its own card above the list, so hanging its
       // children off it would indent every member under a card they cannot see.
       const view = buildInspectorTeam([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
         node({ name: 'a', actorName: 'Agent-Worker-0', parentId: 'me' }),
       ]);
 
@@ -262,7 +263,7 @@ describe('buildInspectorTeam', () => {
 
     it('gives the human a neutral role key rather than a structural one', () => {
       const view = buildInspectorTeam([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
       ]);
 
       expect(view.human?.roleKey).toBe('inspector.role.member');
@@ -321,7 +322,7 @@ describe('inspectorTeamsEqual', () => {
     const before = buildInspectorTeam(nodes);
     const after = buildInspectorTeam([
       ...nodes,
-      node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+      node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
     ]);
 
     expect(inspectorTeamsEqual(before, after)).toBe(false);

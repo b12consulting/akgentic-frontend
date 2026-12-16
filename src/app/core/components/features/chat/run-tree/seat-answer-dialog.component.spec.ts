@@ -19,6 +19,7 @@ const QUESTION: RunMessage = {
   timestamp: at(4),
   content: 'Can we **refund** this order?',
   absorbed_by: null,
+  from_entry_point: false,
 };
 
 describe('SeatAnswerDialogComponent', () => {

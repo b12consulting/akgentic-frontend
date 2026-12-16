@@ -137,7 +137,7 @@ describe('the hierarchy canvas', () => {
     zone.runOutsideAngular(() => {
       categories$.next([squad('Team 0', '#005d46')]);
       nodes$.next([
-        { ...node('@Human'), role: 'Human' },
+        { ...node('@Human'), role: 'Human', isUserProxy: true, isEntryPoint: true },
         { ...node('@Manager'), role: 'Manager' },
       ]);
     });

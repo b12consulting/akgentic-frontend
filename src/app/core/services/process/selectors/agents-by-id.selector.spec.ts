@@ -25,7 +25,6 @@ function sender(agentId: string, name: string, role: string) {
     name,
     role,
     squad_id: 's1',
-    user_message: false,
   };
 }
 

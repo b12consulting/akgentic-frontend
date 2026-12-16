@@ -64,7 +64,8 @@ describe('The hierarchy pane, mounted the way production mounts it', () => {
       actorName: name,
       parentId: '',
       squadId: 's1',
-      userMessage: false,
+      isUserProxy: false,
+      isEntryPoint: false,
       symbol: 'roundRect',
       category: 0,
     } as NodeInterface;

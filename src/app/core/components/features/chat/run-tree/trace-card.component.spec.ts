@@ -62,7 +62,7 @@ const WAITING: AkgenticMessage[] = [
 ];
 
 function summaryOf(log: AkgenticMessage[]): TraceSummary {
-  const s = traceSummary(runGraphFold(log), U1);
+  const s = traceSummary(runGraphFold(log, '@Human'), U1);
   if (s === null) throw new Error('no trace');
   return s;
 }
@@ -160,7 +160,7 @@ describe('TraceCardComponent', () => {
   });
 
   it('open: renders the tree rooted at the card\'s root, and an expanded chevron', () => {
-    const graph = runGraphFold(MANY);
+    const graph = runGraphFold(MANY, '@Human');
     fixture.componentRef.setInput('graph', graph);
     const el = render(summaryOf(MANY), true);
     const nodes = [...el.querySelectorAll('.trace-body app-trace-tree .tree-node')];
@@ -174,7 +174,7 @@ describe('TraceCardComponent', () => {
   });
 
   it('passes the tree\'s Answer up with the seat\'s run key', () => {
-    fixture.componentRef.setInput('graph', runGraphFold(WAITING));
+    fixture.componentRef.setInput('graph', runGraphFold(WAITING, '@Human'));
     const el = render(summaryOf(WAITING), true);
     const answered: string[] = [];
     fixture.componentInstance.answer.subscribe((k) => answered.push(k));

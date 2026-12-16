@@ -41,7 +41,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     agent_id: 'agent-1',
     team_id: 'team-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }

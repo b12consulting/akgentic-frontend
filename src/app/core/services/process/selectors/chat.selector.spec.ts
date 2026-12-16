@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { distinctUntilChanged, firstValueFrom, map } from 'rxjs';
+import { distinctUntilChanged, firstValueFrom, map, of } from 'rxjs';
 
 import { ChatMessage } from './chat-message.model';
 import {
@@ -20,6 +20,7 @@ import {
   EMPTY_CHAT,
 } from './chat.selector';
 import { MessageLogService } from '../event/message-log.service';
+import { ENTRY_NAME } from './entry-name';
 
 // ---------------------------------------------------------------------------
 // Fixture helpers
@@ -32,7 +33,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -182,12 +182,12 @@ function makeUnknown(): AkgenticMessage {
 
 describe('chatFold / chatStep (pure)', () => {
   it('empty log → EMPTY_CHAT', () => {
-    expect(chatFold([])).toEqual(EMPTY_CHAT);
+    expect(chatFold([], '@Human')).toEqual(EMPTY_CHAT);
   });
 
   it('SentMessage appends a classified ChatMessage', () => {
     const msg = makeSent();
-    const state = chatFold([msg]);
+    const state = chatFold([msg], '@Human');
     expect(state.messages.length).toBe(1);
     expect(state.messages[0].id).toBe('outer-1');
   });
@@ -196,7 +196,7 @@ describe('chatFold / chatStep (pure)', () => {
     const msg = makeSent({
       sender: makeAddress({ role: 'ActorSystem', name: '@System' }),
     });
-    const state = chatFold([msg]);
+    const state = chatFold([msg], '@Human');
     expect(state.messages.length).toBe(0);
   });
 
@@ -204,7 +204,7 @@ describe('chatFold / chatStep (pure)', () => {
     const msg = makeSent({
       message: makeInnerBase({ content: '' }),
     });
-    const state = chatFold([msg]);
+    const state = chatFold([msg], '@Human');
     expect(state.messages.length).toBe(0);
   });
 
@@ -215,7 +215,7 @@ describe('chatFold / chatStep (pure)', () => {
       recipient: makeAddress({ name: '@Expert', role: 'Expert', agent_id: 'expert-1' }),
       message: makeInnerBase({ id: 'inner-c1', content: 'can you help' }),
     });
-    const state = chatFold([contact]);
+    const state = chatFold([contact], '@Human');
 
     // The fold records every addressed send; whether it is drawn is the
     // transcript's business (rules 3 and 4 live in the run tree).
@@ -228,8 +228,8 @@ describe('chatFold / chatStep (pure)', () => {
     const sent = makeSent({
       sender: makeAddress({ name: '@Researcher', agent_id: 'agent-1', role: 'Worker' }),
     });
-    const withUnk = chatFold([rcv, unk, sent]);
-    const withoutUnk = chatFold([rcv, sent]);
+    const withUnk = chatFold([rcv, unk, sent], '@Human');
+    const withoutUnk = chatFold([rcv, sent], '@Human');
     expect(withUnk).toEqual(withoutUnk);
   });
 
@@ -260,34 +260,34 @@ describe('chatFold / chatStep (pure)', () => {
       },
     );
 
-    const baseline = chatFold([rcv, sent]);
+    const baseline = chatFold([rcv, sent], '@Human');
     expect(baseline.messages.length).toBeGreaterThan(0);
 
-    expect(chatFold([attach, rcv, sent])).toEqual(baseline);
-    expect(chatFold([rcv, attach, sent])).toEqual(baseline);
-    expect(chatFold([rcv, sent, attach])).toEqual(baseline);
+    expect(chatFold([attach, rcv, sent], '@Human')).toEqual(baseline);
+    expect(chatFold([rcv, attach, sent], '@Human')).toEqual(baseline);
+    expect(chatFold([rcv, sent, attach], '@Human')).toEqual(baseline);
 
     // And at the step level it is the same state REFERENCE, like every other
     // neutral frame — no fresh object, so OnPush consumers see nothing.
-    const mid = chatFold([rcv]);
-    expect(chatStep(mid, attach)).toBe(mid);
+    const mid = chatFold([rcv], '@Human');
+    expect(chatStep(mid, attach, '@Human')).toBe(mid);
   });
 
   it('(AC7) neutral event (StartMessage) returns same state reference', () => {
-    const before = chatFold([]);
-    const after = chatStep(before, makeStart());
+    const before = chatFold([], '@Human');
+    const after = chatStep(before, makeStart(), '@Human');
     expect(after).toBe(before);
   });
 
   it('(AC7) neutral event (StateChangedMessage) returns same state reference', () => {
-    const before = chatFold([]);
-    const after = chatStep(before, makeStateChanged());
+    const before = chatFold([], '@Human');
+    const after = chatStep(before, makeStateChanged(), '@Human');
     expect(after).toBe(before);
   });
 
   // Story 2.6 (AC3) — welcome announcement reaches the chat panel
   it('welcome announcement is admitted into messages despite ActorSystem outer sender', () => {
-    const state = chatFold([makeWelcomeSent()]);
+    const state = chatFold([makeWelcomeSent()], '@Human');
     expect(state.messages.length).toBe(1);
     expect(state.messages[0].id).toBe('welcome-outer-1');
     expect(state.messages[0].rule).toBe(5);
@@ -301,14 +301,14 @@ describe('chatFold / chatStep (pure)', () => {
         __model__: 'akgentic.team.messages.WelcomeMessage',
       }),
     });
-    expect(chatFold([msg]).messages.length).toBe(0);
+    expect(chatFold([msg], '@Human').messages.length).toBe(0);
   });
 
   it('ordinary ActorSystem SentMessage is still dropped from messages', () => {
     const msg = makeSent({
       sender: makeAddress({ role: 'ActorSystem', name: '@ActorSystem' }),
     });
-    expect(chatFold([msg]).messages.length).toBe(0);
+    expect(chatFold([msg], '@Human').messages.length).toBe(0);
   });
 });
 
@@ -353,7 +353,7 @@ describe('chatStep — context-management markers (Epic 29 / ADR-010)', () => {
   }
 
   it('compaction EventMessage → a Rule 6 marker carrying count + expandable summary', () => {
-    const state = chatFold([makeCompactionEvent()]);
+    const state = chatFold([makeCompactionEvent()], '@Human');
     expect(state.messages.length).toBe(1);
     expect(state.messages[0].rule).toBe(6);
     expect(state.messages[0].label).toBe('Summarized 6 messages');
@@ -362,7 +362,7 @@ describe('chatStep — context-management markers (Epic 29 / ADR-010)', () => {
   });
 
   it('clear EventMessage → a Rule 7 marker (non-collapsible, no summary)', () => {
-    const state = chatFold([makeClearEvent()]);
+    const state = chatFold([makeClearEvent()], '@Human');
     expect(state.messages.length).toBe(1);
     expect(state.messages[0].rule).toBe(7);
     expect(state.messages[0].label).toBe('Conversation cleared (3 messages)');
@@ -380,7 +380,7 @@ describe('chatStep — context-management markers (Epic 29 / ADR-010)', () => {
       sender: makeAddress({ name: '@Worker', role: 'Worker', agent_id: 'w-1' }),
       message: makeInnerBase({ content: 'second' }),
     });
-    const state = chatFold([before, makeCompactionEvent(), after]);
+    const state = chatFold([before, makeCompactionEvent(), after], '@Human');
     expect(state.messages.map((m) => m.id)).toEqual(['before-1', 'evt-1', 'after-1']);
     expect(state.messages[1].rule).toBe(6);
   });
@@ -389,15 +389,15 @@ describe('chatStep — context-management markers (Epic 29 / ADR-010)', () => {
     const state = chatFold([
       makeCompactionEvent(),
       makeClearEvent({}, { id: 'evt-2' }),
-    ]);
+    ], '@Human');
     expect(state.messages.map((m) => m.rule)).toEqual([6, 7]);
     expect(state.messages.map((m) => m.id)).toEqual(['evt-1', 'evt-2']);
   });
 
   it('(AC5) markers are pure/incremental — a log shrink yields no stale marker', () => {
-    expect(chatFold([makeCompactionEvent()]).messages.length).toBe(1);
+    expect(chatFold([makeCompactionEvent()], '@Human').messages.length).toBe(1);
     // Fold-from-scratch over a shorter log (the event gone) → no marker.
-    expect(chatFold([]).messages.length).toBe(0);
+    expect(chatFold([], '@Human').messages.length).toBe(0);
   });
 });
 
@@ -416,7 +416,7 @@ describe('ChatService (selector over log$)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [MessageLogService, ChatService],
+      providers: [{ provide: ENTRY_NAME, useValue: of('@Human') }, MessageLogService, ChatService],
     });
     log = TestBed.inject(MessageLogService);
     service = TestBed.inject(ChatService);

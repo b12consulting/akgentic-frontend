@@ -30,7 +30,6 @@ function synthesizeStateChanged(snapshot: AgentStateResponse): StateChangedMessa
     name: snapshot.name ?? '',
     role: '',
     squad_id: '',
-    user_message: false,
   };
   return {
     id: '',

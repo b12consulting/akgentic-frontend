@@ -57,7 +57,6 @@ describe('MemberContextComponent — store-backed state/context wiring (Story 17
       agent_id: agentId,
       team_id: 'team-1',
       squad_id: 's1',
-      user_message: false,
     };
   }
 

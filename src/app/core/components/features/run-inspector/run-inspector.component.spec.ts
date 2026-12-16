@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import en from '../../../platform/i18n/locales/en.json';
 import {
@@ -42,6 +42,7 @@ import {
 } from '../../../services/process/ui-state/run-selection';
 import { TraceFoldState } from '../../../services/process/ui-state/trace-fold-state';
 import { RunInspectorComponent } from './run-inspector.component';
+import { ENTRY_NAME } from '../../../services/process/selectors/entry-name';
 
 const M = MANAGER.agent_id;
 const E = EXPERT.agent_id;
@@ -57,6 +58,7 @@ describe('RunInspectorComponent', () => {
     await TestBed.configureTestingModule({
       imports: [RunInspectorComponent],
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         provideTranslateTesting(),
         MessageLogService,
         RunGraphService,
@@ -77,7 +79,7 @@ describe('RunInspectorComponent', () => {
   }
 
   function graph(): RunGraph {
-    return runGraphFold(log.snapshot());
+    return runGraphFold(log.snapshot(), '@Human');
   }
 
   function select(key: string): void {

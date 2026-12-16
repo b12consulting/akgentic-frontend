@@ -27,10 +27,7 @@ import {
   agentColours,
   NO_AGENT_COLOURS,
 } from '../../../../services/process/selectors/agent-colour';
-import {
-  ChatMessage,
-  ENTRY_POINT_NAME,
-} from '../../../../services/process/selectors/chat-message.model';
+import { ChatMessage } from '../../../../services/process/selectors/chat-message.model';
 import { ChatService } from '../../../../services/process/selectors/chat.selector';
 import { GraphDataService } from '../../../../services/process/selectors/graph.selector';
 import { isRateable } from '../../../../services/process/selectors/rateable';
@@ -196,7 +193,7 @@ export class RunTreePanelComponent implements OnInit, OnDestroy, AfterViewChecke
   private subscribeRoster(): void {
     this.subscriptions.add(
       this.graphDataService.nodes$.subscribe((nodes) => {
-        this.defaultRecipient = defaultRecipientName(nodes, ENTRY_POINT_NAME);
+        this.defaultRecipient = defaultRecipientName(nodes);
         this.agentColours = agentColours(nodes, this.categoryService.COLORS);
       }),
     );

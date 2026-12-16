@@ -62,7 +62,6 @@ function baseSender(agentName: string) {
     name: agentName,
     role: 'Agent',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -75,7 +74,6 @@ function orchestratorSender() {
     name: 'orchestrator',
     role: 'Orchestrator',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -667,7 +665,6 @@ describe('workspaceRegistryReduce — the wire shape (AC10)', () => {
         role: 'Orchestrator',
         team_id: '8f14e45f-ceea-467a-9f0e-4b2d1a3c7e91',
         squad_id: 'e3b0c442-98fc-4c14-9afb-f4c8996fb924',
-        user_message: false,
       },
       recipient: null,
       display_type: 'other',

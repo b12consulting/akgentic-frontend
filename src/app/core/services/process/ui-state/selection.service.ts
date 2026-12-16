@@ -63,8 +63,11 @@ export class SelectionService {
       return;
     }
     try {
-      // message.id is the SentMessage ID; use it as the message_id for V2 human-input
-      await this.apiService.processHumanInput(teamId, userInput, message.id);
+      // The INNER `message.message.id` — the question's own id, which the
+      // server's human-input route resolves the question by — never the
+      // envelope `message.id`, which names nothing there (404). The run-tree
+      // dialog answers with the same inner id.
+      await this.apiService.processHumanInput(teamId, userInput, message.message.id);
     } catch (error) {
       console.error('Failed to process human input:', error);
     } finally {

@@ -27,7 +27,8 @@ function node(
     squadId: 's1',
     symbol: 'roundRect',
     category: 0,
-    userMessage: false,
+    isUserProxy: false,
+    isEntryPoint: false,
     ...overrides,
   };
 }
@@ -132,7 +133,7 @@ describe('TeamPanelComponent', () => {
 
   describe('the populated team', () => {
     const team = [
-      node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, category: 3 }),
+      node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true, category: 3 }),
       node({ name: 'boss', actorName: 'Manager-Supervisor-0' }),
       node({ name: 'w1', actorName: 'Alpha-Worker-0', parentId: 'boss' }),
       node({ name: 't', actorName: '#KnowledgeGraphTool' }),
@@ -175,7 +176,7 @@ describe('TeamPanelComponent', () => {
 
     it('has no member cards, but still a human card, for a team of one person', async () => {
       await setup([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
       ]);
 
       expect(host().querySelector('.human-card')).not.toBeNull();
@@ -265,7 +266,7 @@ describe('TeamPanelComponent', () => {
     /** The Member tab lists agents only, so the human card has nothing to open. */
     it('leaves the human card a plain card that emits nothing', async () => {
       await setup([
-        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE }),
+        node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
         node({ name: 'boss', actorName: 'Manager-Supervisor-0' }),
       ]);
       const seen: string[] = [];

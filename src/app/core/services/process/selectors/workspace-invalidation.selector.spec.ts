@@ -53,7 +53,6 @@ function baseSender(agentName: string) {
     name: agentName,
     role: 'Agent',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -70,7 +69,6 @@ function orchestratorSender() {
     name: 'orchestrator',
     role: 'Orchestrator',
     squad_id: 's1',
-    user_message: false,
   };
 }
 
@@ -1298,7 +1296,7 @@ function makeSentCommand(
     parent_id: null,
     team_id: TEAM_ID,
     timestamp: new Date().toISOString(),
-    sender: { ...baseSender('human'), role: 'Human', user_message: true },
+    sender: { ...baseSender('human'), role: 'Human' },
     display_type: 'other',
     content: null,
     __model__: SENT_MODEL,
@@ -1307,7 +1305,7 @@ function makeSentCommand(
       parent_id: null,
       team_id: TEAM_ID,
       timestamp: new Date().toISOString(),
-      sender: { ...baseSender('human'), role: 'Human', user_message: true },
+      sender: { ...baseSender('human'), role: 'Human' },
       display_type: 'human',
       content,
       __model__: 'akgentic.core.agent.UserMessage',

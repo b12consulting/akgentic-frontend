@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 
 import { ENTRY_POINT_NAME } from './chat-message.model';
 import {
@@ -33,6 +33,7 @@ import {
   ORCHESTRATOR_CLASS,
 } from './graph.selector';
 import { MessageLogService } from '../event/message-log.service';
+import { ENTRY_NAME } from './entry-name';
 
 // ---------------------------------------------------------------------------
 // Fixture helpers
@@ -45,7 +46,6 @@ function makeAddress(overrides: Partial<ActorAddress> = {}): ActorAddress {
     role: 'Worker',
     agent_id: 'agent-1',
     squad_id: 'squad-1',
-    user_message: false,
     ...overrides,
   };
 }
@@ -202,7 +202,8 @@ function makeNode(overrides: Partial<NodeInterface> = {}): NodeInterface {
     squadId: 'squad-1',
     symbol: 'roundRect',
     category: 0,
-    userMessage: false,
+    isUserProxy: false,
+    isEntryPoint: false,
     ...overrides,
   };
 }
@@ -230,7 +231,7 @@ describe('GraphBuilder.setHumanRequestPure', () => {
     });
     const builder = new GraphBuilder(msg);
     const nodes = [makeNode({ name: 'manager-1', actorName: '@Manager' })];
-    const next = builder.setHumanRequestPure(nodes);
+    const next = builder.setHumanRequestPure(nodes, '@Human');
     expect(next).not.toBe(nodes); // AC7: new array when changed
     expect(next[0]).not.toBe(nodes[0]); // new node object
     expect(next[0].humanRequests).toBeDefined();
@@ -246,7 +247,7 @@ describe('GraphBuilder.setHumanRequestPure', () => {
     });
     const builder = new GraphBuilder(msg);
     const nodes = [makeNode({ name: 'manager-1', actorName: '@Manager' })];
-    const next = builder.setHumanRequestPure(nodes);
+    const next = builder.setHumanRequestPure(nodes, '@Human');
     expect(next).toBe(nodes); // AC7: same reference when no-op
   });
 
@@ -257,7 +258,7 @@ describe('GraphBuilder.setHumanRequestPure', () => {
     });
     const builder = new GraphBuilder(msg);
     const nodes = [makeNode({ name: 'manager-1', actorName: '@Manager' })];
-    const next = builder.setHumanRequestPure(nodes);
+    const next = builder.setHumanRequestPure(nodes, '@Human');
     expect(next).toBe(nodes);
   });
 });
@@ -300,7 +301,7 @@ describe('graphFold / graphStep (pure)', () => {
   });
 
   it('empty log → EMPTY_GRAPH', () => {
-    const s = graphFold([], cs);
+    const s = graphFold([], cs, '@Human');
     expect(s.nodes).toEqual([]);
     expect(s.edges).toEqual([]);
     expect(s.squad).toEqual([]);
@@ -314,6 +315,7 @@ describe('graphFold / graphStep (pure)', () => {
         }),
       ],
       cs,
+      '@Human',
     );
     expect(s.nodes.length).toBe(1);
     expect(s.nodes[0].name).toBe('a1');
@@ -330,6 +332,7 @@ describe('graphFold / graphStep (pure)', () => {
         }),
       ],
       cs,
+      '@Human',
     );
     expect(s.nodes.length).toBe(0);
   });
@@ -341,6 +344,7 @@ describe('graphFold / graphStep (pure)', () => {
         makeStop('a1'),
       ],
       cs,
+      '@Human',
     );
     expect(s.nodes.length).toBe(0);
   });
@@ -352,6 +356,7 @@ describe('graphFold / graphStep (pure)', () => {
         makeError('a1'),
       ],
       cs,
+      '@Human',
     );
     expect(s.nodes[0].itemStyle?.color).toBe(dangerInk());
   });
@@ -387,7 +392,7 @@ describe('graphFold / graphStep (pure)', () => {
       sender: makeAddress({ agent_id: 'a1' }),
       recipient: makeAddress({ agent_id: 'a2', role: 'Worker' }),
     } as SentMessage;
-    const s = graphFold([s1, s2], cs);
+    const s = graphFold([s1, s2], cs, '@Human');
     expect(s.edges.length).toBe(1);
   });
 
@@ -398,6 +403,7 @@ describe('graphFold / graphStep (pure)', () => {
         makeReceived('a1'),
       ],
       cs,
+      '@Human',
     );
     // A FACT, not a border. The fold used to write `itemStyle.borderColor`
     // here, which made "is this agent working?" answerable only by something
@@ -412,6 +418,7 @@ describe('graphFold / graphStep (pure)', () => {
         makeReceived('a1', HUMAN_ROLE),
       ],
       cs,
+      '@Human',
     );
     expect(s.nodes[0].thinking).toBeFalsy();
   });
@@ -424,6 +431,7 @@ describe('graphFold / graphStep (pure)', () => {
         makeProcessed('a1'),
       ],
       cs,
+      '@Human',
     );
     expect(s.nodes[0].thinking).toBeFalse();
   });
@@ -435,8 +443,8 @@ describe('graphFold / graphStep (pure)', () => {
 
     const csA = new CategoryService();
     const csB = new CategoryService();
-    const withUnk = graphFold([start, unk, stop], csA);
-    const withoutUnk = graphFold([start, stop], csB);
+    const withUnk = graphFold([start, unk, stop], csA, '@Human');
+    const withoutUnk = graphFold([start, stop], csB, '@Human');
     expect(JSON.stringify(withUnk)).toBe(JSON.stringify(withoutUnk));
   });
 
@@ -444,8 +452,9 @@ describe('graphFold / graphStep (pure)', () => {
     const before: GraphState = graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1' }) })],
       cs,
+      '@Human',
     );
-    const after = graphStep(before, makeStateChanged(), cs);
+    const after = graphStep(before, makeStateChanged(), cs, '@Human');
     expect(after).toBe(before);
     expect(after.nodes).toBe(before.nodes);
     expect(after.edges).toBe(before.edges);
@@ -458,6 +467,7 @@ describe('graphFold / graphStep (pure)', () => {
       before,
       makeStart({ sender: makeAddress({ agent_id: 'a1' }) }),
       cs,
+      '@Human',
     );
     expect(after.nodes).not.toBe(before.nodes);
     expect(after.edges).toBe(before.edges);
@@ -467,8 +477,9 @@ describe('graphFold / graphStep (pure)', () => {
     const before: GraphState = graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1' }) })],
       cs,
+      '@Human',
     );
-    const after = graphStep(before, makeReceived('a1'), cs);
+    const after = graphStep(before, makeReceived('a1'), cs, '@Human');
     expect(after.nodes).not.toBe(before.nodes);
     expect(after.edges).toBe(before.edges);
     expect(after.squad).toBe(before.squad);
@@ -484,8 +495,9 @@ describe('graphFold / graphStep (pure)', () => {
         makeReceived('a1'),
       ],
       cs,
+      '@Human',
     );
-    const after = graphStep(before, makeProcessed('a1'), cs);
+    const after = graphStep(before, makeProcessed('a1'), cs, '@Human');
     expect(after.nodes).not.toBe(before.nodes);
     // Prior snapshot still says working (no retroactive mutation).
     expect(before.nodes[0].thinking).toBeTrue();
@@ -496,8 +508,9 @@ describe('graphFold / graphStep (pure)', () => {
     const before: GraphState = graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1' }) })],
       cs,
+      '@Human',
     );
-    const after = graphStep(before, makeError('a1'), cs);
+    const after = graphStep(before, makeError('a1'), cs, '@Human');
     expect(after.nodes).not.toBe(before.nodes);
     expect(before.nodes[0].itemStyle?.color).toBeUndefined();
     expect(after.nodes[0].itemStyle?.color).toBe(dangerInk());
@@ -507,8 +520,9 @@ describe('graphFold / graphStep (pure)', () => {
     const before: GraphState = graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1' }) })],
       cs,
+      '@Human',
     );
-    const after = graphStep(before, makeProcessed('a1'), cs);
+    const after = graphStep(before, makeProcessed('a1'), cs, '@Human');
     expect(after).toBe(before);
     expect(after.nodes).toBe(before.nodes);
   });
@@ -522,6 +536,7 @@ describe('graphFold / graphStep (pure)', () => {
     const s = graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1' }) }), makeHandled('a1')],
       cs,
+      '@Human',
     );
     expect(s.nodes[0].thinking).toBeFalsy();
   });
@@ -533,8 +548,9 @@ describe('graphFold / graphStep (pure)', () => {
         makeReceived('a1'),
       ],
       cs,
+      '@Human',
     );
-    const after = graphStep(before, makeHandled('a1'), cs);
+    const after = graphStep(before, makeHandled('a1'), cs, '@Human');
     expect(after).toBe(before);
     expect(after.nodes).toBe(before.nodes);
     expect(after.nodes[0].thinking).toBeTrue();
@@ -551,7 +567,7 @@ describe('GraphDataService (selector over log$)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [MessageLogService, CategoryService, GraphDataService],
+      providers: [{ provide: ENTRY_NAME, useValue: of('@Human') }, MessageLogService, CategoryService, GraphDataService],
     });
     log = TestBed.inject(MessageLogService);
     service = TestBed.inject(GraphDataService);
@@ -631,10 +647,10 @@ describe('graphFold parity (AC5 — REST batch vs WS per-message)', () => {
     ];
     const csA = new CategoryService();
     const csB = new CategoryService();
-    const batchState = graphFold(messages, csA);
+    const batchState = graphFold(messages, csA, '@Human');
 
     const wsState: GraphState = messages.reduce(
-      (s, m) => graphStep(s, m, csB),
+      (s, m) => graphStep(s, m, csB, '@Human'),
       EMPTY_GRAPH,
     );
 
@@ -669,9 +685,9 @@ describe('graphFold companion state (CategoryService projection)', () => {
       makeStart({ sender: makeAddress({ agent_id: 'a1', squad_id: 'sq-1' }) }),
       makeStart({ sender: makeAddress({ agent_id: 'a2', squad_id: 'sq-2' }) }),
     ];
-    graphFold(log, cs);
-    graphFold(log, cs);
-    graphFold(log, cs);
+    graphFold(log, cs, '@Human');
+    graphFold(log, cs, '@Human');
+    graphFold(log, cs, '@Human');
 
     expect(cs.getSelectedCategory()!.length).toBe(2);
   });
@@ -684,6 +700,7 @@ describe('graphFold companion state (CategoryService projection)', () => {
         makeStart({ sender: makeAddress({ agent_id: 'a2', squad_id: 'sq-2' }) }),
       ],
       cs,
+      '@Human',
     );
 
     expect(cs.getSelectedCategory()).toEqual([false, true]);
@@ -696,22 +713,22 @@ describe('graphFold companion state (CategoryService projection)', () => {
     const log = [
       makeStart({ sender: makeAddress({ agent_id: 'a1', squad_id: 'sq-1' }) }),
     ];
-    graphFold(log, cs);
+    graphFold(log, cs, '@Human');
     const emissions: (boolean[] | null)[] = [];
     const sub = cs.selectedSquad$.subscribe((v) => emissions.push(v));
-    graphFold(log, cs);
-    graphFold(log, cs);
+    graphFold(log, cs, '@Human');
+    graphFold(log, cs, '@Human');
     sub.unsubscribe();
 
     expect(emissions.length).toBe(1); // the replayed current value only
   });
 
   it('an empty log clears the roster the previous team left behind', () => {
-    graphFold([makeStart({ sender: makeAddress({ agent_id: 'a1' }) })], cs);
+    graphFold([makeStart({ sender: makeAddress({ agent_id: 'a1' }) })], cs, '@Human');
     expect(cs.nodes.length).toBe(1);
 
     // `IngestionService.init()` step (b) resets the log on every team switch.
-    graphFold([], cs);
+    graphFold([], cs, '@Human');
 
     expect(cs.nodes).toEqual([]);
   });
@@ -720,10 +737,12 @@ describe('graphFold companion state (CategoryService projection)', () => {
     graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1', squad_id: 'teamA-sq' }) })],
       cs,
+      '@Human',
     );
     graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'b1', squad_id: 'teamB-sq' }) })],
       cs,
+      '@Human',
     );
 
     expect(Object.keys(cs.squadDict)).toEqual(['teamB-sq']);
@@ -733,6 +752,7 @@ describe('graphFold companion state (CategoryService projection)', () => {
     const s = graphFold(
       [makeStart({ sender: makeAddress({ agent_id: 'a1' }) }), makeStop('a1')],
       cs,
+      '@Human',
     );
 
     expect(s.nodes.length).toBe(0);
@@ -747,6 +767,7 @@ describe('graphFold companion state (CategoryService projection)', () => {
         makeStart({ sender: makeAddress({ agent_id: 'a2', squad_id: 'sq-1' }) }),
       ],
       cs,
+      '@Human',
     );
 
     expect(s.squad.map((c) => c.squadId)).toEqual(['sq-1', 'sq-2']);
@@ -761,7 +782,7 @@ describe('graphFold companion state (CategoryService projection)', () => {
     const log = Array.from({ length: cs.COLORS.length + 1 }, (_, i) =>
       makeStart({ sender: makeAddress({ agent_id: `a${i}`, squad_id: `sq-${i}` }) }),
     );
-    const s = graphFold(log, cs);
+    const s = graphFold(log, cs, '@Human');
 
     expect(s.squad.length).toBe(cs.COLORS.length + 1);
     expect(s.squad.every((c) => !!c.itemStyle.color)).toBe(true);
@@ -786,6 +807,7 @@ describe('graphFold node identity', () => {
         makeStart({ id: 's-2', sender: makeAddress({ agent_id: 'a1' }) }),
       ],
       cs,
+      '@Human',
     );
 
     expect(s.nodes.length).toBe(1);
@@ -795,11 +817,13 @@ describe('graphFold node identity', () => {
     const first = graphFold(
       [makeStart({ id: 's-1', sender: makeAddress({ agent_id: 'a1' }) })],
       cs,
+      '@Human',
     );
     const second = graphStep(
       first,
       makeStart({ id: 's-2', sender: makeAddress({ agent_id: 'a1' }) }),
       cs,
+      '@Human',
     );
 
     expect(second).toBe(first); // AC7 no-op contract
@@ -813,6 +837,7 @@ describe('graphFold node identity', () => {
         makeStart({ id: 's-2', sender: makeAddress({ agent_id: 'a1' }) }),
       ],
       cs,
+      '@Human',
     );
 
     expect(s.nodes.map((n) => n.name)).toEqual(['a1']);
@@ -835,7 +860,7 @@ describe('GraphDataService.nodes$ stays populated while the team is running', ()
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [MessageLogService, CategoryService, GraphDataService],
+      providers: [{ provide: ENTRY_NAME, useValue: of('@Human') }, MessageLogService, CategoryService, GraphDataService],
     });
     log = TestBed.inject(MessageLogService);
     service = TestBed.inject(GraphDataService);

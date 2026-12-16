@@ -4,6 +4,8 @@ import { ConfigService } from '../../../platform/config/config.service';
 import { FetchService, HttpError } from '../../../platform/http/fetch.service';
 import { MessageLogService } from '../event/message-log.service';
 import { FeedbackService } from './feedback.service';
+import { of } from 'rxjs';
+import { ENTRY_NAME } from '../selectors/entry-name';
 
 /**
  * The feedback service against a backend that DOES NOT SERVE ITS ROUTES.
@@ -43,6 +45,7 @@ describe('FeedbackService (backend without feedback routes)', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         FeedbackService,
         { provide: FetchService, useValue: fetchSpy },
         { provide: MessageLogService, useValue: logSpy },

@@ -16,11 +16,8 @@ import { map, takeUntil } from 'rxjs/operators';
 import { SelectModule } from 'primeng/select';
 
 import { AkgentService } from '../../../services/akgent.service';
-import {
-  GraphDataService,
-  HUMAN_ROLE as HUMAN_PROXY_ROLE,
-} from '../../../services/process/selectors/graph.selector';
-import { isToolActor } from '../../../services/process/selectors/actor-kind';
+import { GraphDataService } from '../../../services/process/selectors/graph.selector';
+import { isHumanNode, isToolActor } from '../../../services/process/selectors/actor-kind';
 
 import { IngestionService } from '../../../services/process/event/ingestion.service';
 
@@ -52,6 +49,8 @@ interface GraphAgent {
   readonly role?: string;
   readonly agent_id?: string;
   readonly category?: number;
+  /** The graph fold's stamp: a user proxy (human seat or entry point). */
+  readonly isUserProxy?: boolean;
 }
 
 /** A squad, as the graph fold builds it — carrying the name the legend shows. */
@@ -248,13 +247,11 @@ export class MemberContextComponent implements OnInit {
       this.selectedAgent = null;
       return;
     }
-    // Remove human-proxy agents, and tool actors (their actorName starts
-    // with '#', e.g. #VectorStore / #KnowledgeGraphTool) — the Member
-    // dropdown lists real agents only.
+    // Remove user proxies (the fold's stamp, whatever the catalog role), and
+    // tool actors (their actorName starts with '#', e.g. #VectorStore /
+    // #KnowledgeGraphTool) — the Member dropdown lists real agents only.
     const filteredAgents = agents.filter(
-      (a) =>
-        (a.role || '') !== HUMAN_PROXY_ROLE &&
-        !isToolActor(a.actorName),
+      (a) => !isHumanNode(a) && !isToolActor(a.actorName),
     );
 
     const toOption = (a: GraphAgent): AgentOption => ({

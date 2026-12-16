@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideMarkdown } from 'ngx-markdown';
 import { MessageService } from 'primeng/api';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 
 import { PrimeNgNotificationAdapter } from '../../../../../ui/console/notification.adapter';
 import { ApiService } from '../../../../platform/http/api.service';
@@ -49,6 +49,7 @@ import {
 import { RunInspectorComponent } from '../../run-inspector/run-inspector.component';
 import { RunTreePanelComponent } from './run-tree-panel.component';
 import { TranscriptScroll } from './transcript-scroll';
+import { ENTRY_NAME } from '../../../../services/process/selectors/entry-name';
 
 const M = MANAGER.agent_id;
 
@@ -78,6 +79,7 @@ describe('RunTreePanelComponent', () => {
     await TestBed.configureTestingModule({
       imports: [RunTreePanelComponent, NoopAnimationsModule],
       providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
         provideTranslateTesting(),
         provideMarkdown(),
         MessageLogService,

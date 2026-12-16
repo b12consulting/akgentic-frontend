@@ -69,7 +69,7 @@ describe('TeamSessionService — a team switch resets the transcript state', () 
     const graph = runGraphFold([
       sent('U1', HUMAN, MANAGER, null, 1),
       received('U1', MANAGER, 2),
-    ]);
+    ], '@Human');
     const root = runKey('U1', MANAGER.agent_id);
 
     expect(await session.open('A')).toBe('opened');

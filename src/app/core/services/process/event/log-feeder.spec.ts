@@ -31,7 +31,6 @@ function mkFrame(id: string): AkgenticMessage {
       role: 'Worker',
       agent_id: 'a1',
       squad_id: 's1',
-      user_message: false,
     },
     display_type: 'other',
     content: null,

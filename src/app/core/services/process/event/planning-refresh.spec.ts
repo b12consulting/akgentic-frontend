@@ -32,7 +32,6 @@ function address(name: string, agentId: string): any {
     agent_id: agentId,
     team_id: 'team-1',
     squad_id: 'squad-1',
-    user_message: false,
   };
 }
 

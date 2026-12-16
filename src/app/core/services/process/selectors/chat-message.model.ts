@@ -7,8 +7,14 @@ import {
   SentMessage,
 } from '../../../protocol/message.types';
 import { makeAgentNameUserFriendly } from '../../../shared/util/util';
+import { isHuman, isSeat } from './actor-kind';
 
-export const ENTRY_POINT_NAME = '@Human';
+/**
+ * Re-exported, not declared: the constant belongs to `actor-kind.ts`, beside
+ * `entryPointName`, the one function that reads it. This line keeps the
+ * existing importers of this module working.
+ */
+export { ENTRY_POINT_NAME } from './actor-kind';
 
 /** Fixed label for Rule 5 (welcome) messages. Defined in exactly one place so
  *  it is updatable / i18n-ready without touching `buildLabel` logic
@@ -55,25 +61,33 @@ export interface ChatMessage {
   color: string;
   collapsed: boolean;
   label: string;
+  /** Stamped by the chat fold: the recipient is the team's entry point, against
+   *  the fold's `entryName`. Read it; never compare `recipient.name` to a
+   *  constant downstream. `false` on a context-management marker. */
+  to_entry_point: boolean;
 }
 
 /**
- * Classify a SentMessage into one of 5 rules (first-match wins):
+ * Classify a SentMessage into one of 5 rules (first-match wins), against the
+ * team's entry point `entryName` (the chat fold's argument, never a constant):
  *   Rule 5: welcome announcement -> left-aligned, system-labelled, inert
- *   Rule 1: sender is @Human -> right-aligned, persona color
- *   Rule 2: recipient is @Human -> left-aligned, blue
- *   Rule 3: recipient role is Human but not @Human -> left-aligned, blue, notification
+ *   Rule 1: sender is the entry point -> right-aligned, persona color
+ *   Rule 2: recipient is the entry point -> left-aligned, blue
+ *   Rule 3: recipient is a human seat (`isSeat`) -> left-aligned, blue, notification
  *   Rule 4: everything else (AI-to-AI) -> left-aligned, blue, collapsed
  *
+ * "The entry point" is `isHuman(a) && !isSeat(a, entryName)`: a user proxy
+ * whose name is the team's entry point.
+ *
  * Rule 5 is checked FIRST (ADR-011 Decision 3): the welcome event's outer
- * `recipient` is `@Human`, so without the first-match it would classify as
- * Rule 2 and expose the `@ActorSystem` transport envelope.
+ * `recipient` is the entry point, so without the first-match it would classify
+ * as Rule 2 and expose the `@ActorSystem` transport envelope.
  */
-export function classifyRule(msg: SentMessage): ChatBubbleRule {
+export function classifyRule(msg: SentMessage, entryName: string): ChatBubbleRule {
   if (isWelcomeAnnouncement(msg)) return 5;
-  if (msg.sender.name === ENTRY_POINT_NAME) return 1;
-  if (msg.recipient.name === ENTRY_POINT_NAME) return 2;
-  if (msg.recipient.role === 'Human' && msg.recipient.name !== ENTRY_POINT_NAME) return 3;
+  if (isHuman(msg.sender) && !isSeat(msg.sender, entryName)) return 1;
+  if (isHuman(msg.recipient) && !isSeat(msg.recipient, entryName)) return 2;
+  if (isSeat(msg.recipient, entryName)) return 3;
   return 4;
 }
 
@@ -178,10 +192,11 @@ export function buildPreview(
 }
 
 /**
- * Convert a SentMessage into a ChatMessage with full classification.
+ * Convert a SentMessage into a ChatMessage with full classification, against
+ * the team's entry point `entryName` (see `classifyRule`).
  */
-export function classifyMessage(msg: SentMessage): ChatMessage {
-  const rule = classifyRule(msg);
+export function classifyMessage(msg: SentMessage, entryName: string): ChatMessage {
+  const rule = classifyRule(msg, entryName);
   // ASYMMETRY (ADR-011 Decision 3): every rule reads the OUTER `msg.sender`,
   // but Rule 5 alone reads the INNER `msg.message.sender` — the welcome
   // announcement's outer envelope sender is the `@ActorSystem` transport
@@ -202,6 +217,7 @@ export function classifyMessage(msg: SentMessage): ChatMessage {
     color: RULE_COLORS[rule],
     collapsed: rule === 3 || rule === 4,
     label: buildLabel(msg, rule),
+    to_entry_point: isHuman(msg.recipient) && !isSeat(msg.recipient, entryName),
   };
 }
 
@@ -240,6 +256,7 @@ export function buildCompactionMarker(
     color: '',
     collapsed: true,
     label: `Summarized ${messageCountLabel(inner.replaced_message_count)}`,
+    to_entry_point: false,
   };
 }
 
@@ -266,5 +283,6 @@ export function buildClearMarker(
     color: '',
     collapsed: false,
     label: `Conversation cleared (${messageCountLabel(inner.cleared_message_count)})`,
+    to_entry_point: false,
   };
 }
