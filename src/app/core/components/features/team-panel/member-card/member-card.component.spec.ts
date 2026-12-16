@@ -321,6 +321,18 @@ describe('MemberCardComponent — seat and waiting questions', () => {
     expect(host.querySelectorAll('button').length).toBe(1);
   });
 
+  it('marks the seat card as waiting only while a question waits', () => {
+    // `.waiting` carries the attention tone the trace's waiting dot wears.
+    const card = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.member-card')!;
+
+    render(seat({ waiting: 1 }));
+    expect(card().classList).toContain('waiting');
+
+    render(seat({ waiting: 0 }));
+    expect(card().classList).not.toContain('waiting');
+  });
+
   it('still shows the seat its name and role', () => {
     const host = render(seat());
 

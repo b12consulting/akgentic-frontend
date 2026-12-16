@@ -430,6 +430,20 @@ describe('TeamPanelComponent', () => {
       expect(host().querySelector('.member-reply')).toBeNull();
     });
 
+    it('shuts the dialog on Cancel, and posts nothing', async () => {
+      await setup(team, COUNTS, twoQuestions);
+      reply();
+      expect(dialog().visible()).toBeTrue();
+
+      // Every way out of the dialog (Cancel, close, scrim, Escape) is `close()`.
+      dialog().close();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.answer()).toBeNull();
+      expect(dialog().visible()).toBeFalse();
+      expect(api.processHumanInput).not.toHaveBeenCalled();
+    });
+
     it('opens nothing for a seat with no waiting question', async () => {
       await setup(team, COUNTS, twoQuestions);
 

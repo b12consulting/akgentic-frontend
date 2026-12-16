@@ -140,8 +140,11 @@
  * ABSOLUTELY POSITIONED, so it costs the tab no width: the seven-tab budget
  * above is untouched by it. It overhangs the icon's top-right corner into the
  * tab's own padding, which is where a count reads as belonging to that glyph.
- * The accent fill is deliberate: the accent means "the product is doing
- * something", and a question waiting for you is the team doing exactly that.
+ * The ATTENTION tone, not the accent: the accent means "an agent is working",
+ * while a question waiting for you is a call to act — the tone the trace's
+ * waiting dot, the Run tab's waiting pill and the seat card already wear.
+ * Inverted (dark-amber fill, light ink) so a 13px badge reads as a solid mark
+ * on the strip; the pair is the one the pill uses, so it holds its 6.6:1.
  */
 .inspector-tabs__badge {
   position: absolute;
@@ -152,8 +155,8 @@
   height: 13px;
   padding: 0 3px;
   border-radius: var(--akg-pill-radius);
-  background: var(--akg-accent-bright);
-  color: var(--akg-accent-fg);
+  background: var(--akg-attention-fg);
+  color: var(--akg-attention-bg);
   font-size: 9px;
   font-weight: 600;
   line-height: 13px;

@@ -1,7 +1,9 @@
 <!--
-  Monogram, name over role, status dot — ONE control with one destination.
+  Monogram, name over role, status dot. An agent's card is ONE control with one
+  destination; a seat's card is not a control, and its Reply is the row's
+  only action.
 
-  THE CARD OPENS THIS MEMBER IN THE INSPECTOR'S MEMBER TAB. The whole card is
+  AN AGENT'S CARD OPENS IT IN THE INSPECTOR'S MEMBER TAB. The whole card is
   the button, so the target is the row you scan rather than a 14px glyph beside
   it, and a keyboard user reaches it with one Tab and opens it with Enter or
   Space, as with any native button.
@@ -27,7 +29,13 @@
 -->
 <div class="member-row" [style.--akg-depth]="member.depth">
   @if (member.kind === 'seat') {
-    <div class="member-card seat" [class.working]="member.active">
+    <!-- `.waiting`: the attention tone every waiting-seat surface wears (the
+         trace's dot, the Run tab's pill), so the card reads as a call to act. -->
+    <div
+      class="member-card seat"
+      [class.working]="member.active"
+      [class.waiting]="member.waiting > 0"
+    >
       <ng-container *ngTemplateOutlet="face"></ng-container>
     </div>
   } @else {

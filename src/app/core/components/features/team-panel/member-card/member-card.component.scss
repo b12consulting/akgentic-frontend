@@ -52,17 +52,23 @@
   transition: background-color 120ms ease;
 }
 
-.member-card:hover {
+/* Only a CONTROL answers the pointer: a seat's card is a plain element, so it
+   keeps its resting fill — stated once, above — under the pointer. */
+button.member-card:hover {
   background: var(--akg-panel-hover);
 }
 
-/* A human seat's card is not a control: no pointer, no hover. */
+/* A human seat's card is not a control: no pointer. */
 .member-card.seat {
   cursor: default;
 }
 
-.member-card.seat:hover {
-  background: var(--akg-overlay-bg);
+/* A seat with questions waiting wears the ATTENTION tone, as the trace's
+   waiting dot and the Run tab's waiting pill do: a question put to you is a
+   call to act, and one tone says so on every surface. */
+.member-card.seat.waiting {
+  border-color: var(--akg-attention-border);
+  background: var(--akg-attention-bg);
 }
 
 /*
@@ -175,8 +181,8 @@
 
 /*
  * A seat's waiting questions, and its Reply. Indented with the card (the row
- * owns the indent), set in the card's own small type, and coloured from the
- * same tokens: the line is the card's footnote, the button its one action.
+ * owns the indent), set in the card's own small type; the count is in the
+ * attention ink the card is tinted with, the button is the row's one action.
  */
 .member-waiting {
   display: flex;
@@ -191,7 +197,7 @@
   min-width: 0;
   overflow: hidden;
   font-size: 11px;
-  color: var(--akg-text-muted);
+  color: var(--akg-attention-fg);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
