@@ -316,8 +316,10 @@ export interface RunTreeState {
  * once per log emission, so `combineLatest` would emit twice per change and the
  * first emission would pair the new messages with the OLD graph. A message
  * picked up in the same frame it was echoed would then render in the tail for
- * one pass and jump, breaking the pin. Both are `log$.pipe(map, shareReplay(1))`,
- * so `zip` pairs the two folds of one emission.
+ * one pass and jump, breaking the pin. Both are
+ * `combineLatest([log$, entryName$]).pipe(map, shareReplay(1))`, composed
+ * identically, so each emits once per log emission AND once per entry-name
+ * change, and `zip` pairs the two folds of one emission.
  *
  * REF-COUNTED: the view is rebuilt on every log emission, so `state$` stops
  * when its last subscriber leaves rather than folding for nobody. A later

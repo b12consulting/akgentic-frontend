@@ -6,6 +6,7 @@ import { MessageLogService } from '../event/message-log.service';
 import { FeedbackService } from './feedback.service';
 import { of } from 'rxjs';
 import { ENTRY_NAME } from '../selectors/entry-name';
+import { MANAGER, OPERATOR, sent } from '../../../../../testing/run-log-builders';
 
 /**
  * The feedback service against a backend that DOES NOT SERVE ITS ROUTES.
@@ -125,5 +126,37 @@ describe('FeedbackService (backend without feedback routes)', () => {
     expect(fetchSpy.fetch).toHaveBeenCalledTimes(2);
     expect(service.feedbackSupported).toBeTrue();
     expect(service.feedbacks$.value.length).toBe(2);
+  });
+});
+
+/**
+ * The snapshot fold classifies against the team's entry point (Epic 66): a
+ * service that hard-coded `@Human` would call an `@Operator` entry point's
+ * own turn an AI-to-AI exchange (rule 4).
+ */
+describe('FeedbackService — the entry point comes from ENTRY_NAME', () => {
+  it("classifies the snapshot against the team's entry point", () => {
+    const turn = sent('U1', OPERATOR, MANAGER, null, 1);
+    const logSpy = jasmine.createSpyObj<MessageLogService>('MessageLogService', [
+      'snapshot',
+    ]);
+    logSpy.snapshot.and.returnValue([turn]);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ENTRY_NAME, useValue: of('@Operator') },
+        FeedbackService,
+        { provide: FetchService, useValue: jasmine.createSpyObj('FetchService', ['fetch']) },
+        { provide: MessageLogService, useValue: logSpy },
+        { provide: ConfigService, useValue: { api: 'http://api' } },
+      ],
+    });
+    const service = TestBed.inject(FeedbackService);
+
+    const feedback = service.backendFeedbackToFrontendFeedback(turn.id, {
+      comment: '',
+      score: 1,
+    });
+
+    expect(feedback?.message.rule).toBe(1);
   });
 });
