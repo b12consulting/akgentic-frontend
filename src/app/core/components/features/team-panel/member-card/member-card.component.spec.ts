@@ -23,6 +23,18 @@ function member(overrides: Partial<InspectorMember> = {}): InspectorMember {
   };
 }
 
+/** A human seat's row: one factory, shared by every block that needs a seat. */
+function seat(overrides: Partial<InspectorMember> = {}): InspectorMember {
+  return member({
+    id: 'seat-1',
+    label: '@Support',
+    kind: 'seat',
+    roleKey: 'inspector.role.seat',
+    active: false,
+    ...overrides,
+  });
+}
+
 /**
  * The member row.
  *
@@ -239,17 +251,6 @@ describe('MemberCardComponent — seat and waiting questions', () => {
     });
   });
 
-  function seat(overrides: Partial<InspectorMember> = {}): InspectorMember {
-    return member({
-      id: 'seat-1',
-      label: '@Support',
-      kind: 'seat',
-      roleKey: 'inspector.role.seat',
-      active: false,
-      ...overrides,
-    });
-  }
-
   function render(m: InspectorMember): HTMLElement {
     fixture.componentRef.setInput('member', m);
     fixture.detectChanges();
@@ -413,18 +414,6 @@ describe('MemberCardComponent — description', () => {
     fixture.componentRef.setInput('member', m);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
-  }
-
-  function seat(overrides: Partial<InspectorMember> = {}): InspectorMember {
-    return member({
-      id: 'seat-1',
-      label: '@Support',
-      kind: 'seat',
-      roleKey: 'inspector.role.seat',
-      active: false,
-      description: '',
-      ...overrides,
-    });
   }
 
   it('renders a described member\'s description on the name\'s line, titled in full', () => {
