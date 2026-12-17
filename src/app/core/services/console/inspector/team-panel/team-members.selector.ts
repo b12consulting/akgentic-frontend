@@ -38,6 +38,9 @@ export interface InspectorMember {
   readonly label: string;
   /** Monogram for the avatar tile. Derived, never a hardcoded letter. */
   readonly initial: string;
+  /** The member's own description (`node.description`): free user text the
+   *  card renders verbatim, never translated. `''` when the member has none. */
+  readonly description: string;
   /** An i18n KEY, not a word. Rendering the role means translating it. */
   readonly roleKey: string;
   readonly kind: MemberKind;
@@ -144,6 +147,7 @@ function toMember(
     // The same monogram the transcript and the run tree draw: the first
     // letter of the NAME, never the `@` the label leads with.
     initial: actorInitial(label),
+    description: node.description,
     roleKey,
     kind,
     depth,
@@ -323,6 +327,9 @@ function membersEqual(
   return (
     a.id === b.id &&
     a.label === b.label &&
+    // AND THE DESCRIPTION. The card renders it; omitted here,
+    // `distinctUntilChanged` would swallow a view that differs only by it.
+    a.description === b.description &&
     a.roleKey === b.roleKey &&
     a.kind === b.kind &&
     a.depth === b.depth &&

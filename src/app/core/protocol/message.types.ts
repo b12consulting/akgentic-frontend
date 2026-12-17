@@ -55,6 +55,10 @@ export interface BaseConfig {
    *  omit it. Since Story 52-1 no production code reads it for workspace
    *  identity or attribution; see the `ToolCardLite` note above. */
   tools?: ToolCardLite[];
+  /** The member's own description, set at hire or in `card.config.description`
+   *  (not the role's description). Optional: a log recorded before the field
+   *  existed has no key; an undescribed member carries `""`. */
+  description?: string;
 }
 
 export interface BaseState {

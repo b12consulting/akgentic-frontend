@@ -40,6 +40,7 @@ function node(
     category: 0,
     isUserProxy: false,
     isEntryPoint: false,
+    description: '',
     ...overrides,
   };
 }
