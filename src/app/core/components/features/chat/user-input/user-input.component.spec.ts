@@ -53,6 +53,7 @@ function makeNode(overrides: Partial<NodeInterface> = {}): NodeInterface {
     category: 0,
     isUserProxy: false,
     isEntryPoint: false,
+    description: '',
     ...overrides,
   };
 }

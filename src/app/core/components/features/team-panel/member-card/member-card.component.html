@@ -1,6 +1,8 @@
 <!--
-  Monogram, name over role, status dot. The card is ONE control with one
-  destination, for every kind.
+  Monogram, name over role, status dot. When the member has a description it
+  sits on the name's line, after the name (`name · description`), muted and
+  ellipsised; the role line under it is unchanged. The card is ONE control with
+  one destination, for every kind.
 
   THE WHOLE CARD IS THE BUTTON, so the target is the row you scan rather than a
   14px glyph beside it, and a keyboard user reaches it with one Tab and opens it
@@ -37,8 +39,14 @@
     [class.working]="member.active"
     [attr.aria-label]="
       member.kind === 'seat'
-        ? ('inspector.replyAs' | translate : { seat: member.label })
-        : ('inspector.openMemberDetails' | translate : { agent: member.label })
+        ? (member.description
+            ? ('inspector.replyAsDescribed'
+                | translate : { seat: member.label, description: member.description })
+            : ('inspector.replyAs' | translate : { seat: member.label }))
+        : (member.description
+            ? ('inspector.openMemberDetailsDescribed'
+                | translate : { agent: member.label, description: member.description })
+            : ('inspector.openMemberDetails' | translate : { agent: member.label }))
     "
     (click)="onSelect()"
   >
@@ -60,8 +68,18 @@
       >{{ member.initial }}</span
     >
 
+    <!-- The description is the member's own free text: interpolated verbatim,
+         never through `translate`. The `·` before it is CSS (`::before`), so
+         it is not part of the element's text. -->
     <span class="member-body">
-      <span class="member-name">{{ member.label }}</span>
+      <span class="member-line">
+        <span class="member-name">{{ member.label }}</span>
+        @if (member.description) {
+          <span class="member-description" [title]="member.description">{{
+            member.description
+          }}</span>
+        }
+      </span>
       <span class="member-role">{{ member.roleKey | translate }}</span>
     </span>
 

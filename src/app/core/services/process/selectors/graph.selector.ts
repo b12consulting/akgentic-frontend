@@ -113,6 +113,8 @@ export class GraphBuilder {
       squadId: sender.squad_id || '',
       isUserProxy,
       isEntryPoint: isUserProxy && !isSeat(sender, entryName),
+      // Guarded: some frames arrive without a `config`.
+      description: this.message.config?.description ?? '',
       symbol: isUserProxy ? 'circle' : 'roundRect',
       category: 0,
     };

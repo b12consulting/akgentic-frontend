@@ -18,6 +18,12 @@ export interface NodeInterface {
    * `isSeatNode` / `defaultRecipientName`, never by comparing a name.
    */
   isEntryPoint: boolean;
+  /**
+   * The member's own description: free user text, rendered verbatim, `''`
+   * when absent. Read from `StartMessage.config.description` by the graph
+   * fold, never from the address (an address repeats in every event).
+   */
+  description: string;
   itemStyle?: any;
   errorMessage?: string;
   /**

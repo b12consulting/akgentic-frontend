@@ -138,11 +138,45 @@
    prose. The two were the wrong way round in both directions: the turn was set
    in the label colour and the label in the turn colour. */
 .member-name {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   font-size: 13px;
   color: var(--akg-text);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * The name's line: the name, then — when the member has one — its description.
+ * The name's basis is its content width and it does not grow; the
+ * description's basis is 0, so it takes only the space left and ellipsises
+ * first. A name longer than the line still shrinks and ellipsises. CSS only:
+ * every flex level here carries `min-width: 0` or the ellipsis never engages.
+ */
+.member-line {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+/* The member's own description, in the role line's muted step. One line, the
+   full text in its `title`. */
+.member-description {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 300;
+  color: var(--akg-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Decorative separator, outside the element's text content. */
+.member-description::before {
+  content: '·';
+  padding: 0 0.35em;
 }
 
 .member-role {

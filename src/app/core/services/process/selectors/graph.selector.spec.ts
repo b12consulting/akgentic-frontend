@@ -759,6 +759,93 @@ describe('graphFold node identity', () => {
 });
 
 // ---------------------------------------------------------------------------
+// A member's description (epic 67): read from `StartMessage.config`, guarded,
+// `''` when the key or the whole config is absent.
+// ---------------------------------------------------------------------------
+
+describe('graphFold node description', () => {
+  let cs: CategoryService;
+
+  beforeEach(() => {
+    cs = new CategoryService();
+  });
+
+  /** A `StartMessage` for `a1` whose `config` property is removed outright. */
+  function startWithoutConfig(): StartMessage {
+    const start = makeStart({ sender: makeAddress({ agent_id: 'a1' }) });
+    delete (start as Partial<StartMessage>).config;
+    return start;
+  }
+
+  it('a described config folds to a node carrying that description', () => {
+    const s = graphFold(
+      [
+        makeStart({
+          sender: makeAddress({ agent_id: 'a1' }),
+          config: { description: 'Braking system x Urban commute' } as any,
+        }),
+      ],
+      cs,
+      '@Human',
+    );
+
+    expect(s.nodes[0].description).toBe('Braking system x Urban commute');
+  });
+
+  it('a config without the key folds to an empty description', () => {
+    const s = graphFold([makeStart({ sender: makeAddress({ agent_id: 'a1' }) })], cs, '@Human');
+
+    expect(s.nodes[0].description).toBe('');
+  });
+
+  it('a StartMessage with no config property still builds its node, undescribed', () => {
+    let s: GraphState | undefined;
+    expect(() => (s = graphFold([startWithoutConfig()], cs, '@Human'))).not.toThrow();
+
+    expect(s!.nodes.length).toBe(1);
+    expect(s!.nodes[0].description).toBe('');
+  });
+
+  it('a StartMessage with config: undefined still builds its node, undescribed', () => {
+    const start = makeStart({
+      sender: makeAddress({ agent_id: 'a1' }),
+      config: undefined as unknown as StartMessage['config'],
+    });
+    let s: GraphState | undefined;
+    expect(() => (s = graphFold([start], cs, '@Human'))).not.toThrow();
+
+    expect(s!.nodes.length).toBe(1);
+    expect(s!.nodes[0].description).toBe('');
+  });
+
+  it('graph$ over a log holding a config-less StartMessage emits and does not error', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ENTRY_NAME, useValue: of('@Human') },
+        MessageLogService,
+        CategoryService,
+        GraphDataService,
+      ],
+    });
+    const log = TestBed.inject(MessageLogService);
+    const service = TestBed.inject(GraphDataService);
+    log.append(startWithoutConfig());
+
+    const emitted: GraphState[] = [];
+    const errors: unknown[] = [];
+    const sub = service.graph$.subscribe({
+      next: (v) => emitted.push(v),
+      error: (e) => errors.push(e),
+    });
+
+    expect(errors).toEqual([]);
+    expect(emitted.length).toBeGreaterThan(0);
+    expect(emitted[emitted.length - 1].nodes.map((n) => n.description)).toEqual(['']);
+    sub.unsubscribe();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // W13 — characterization, NOT a regression test (it passes before and after the
 // fixes above). It exists because the reported symptom, "No agents available"
 // over a fully drawn graph, was attributed to `nodes$` emitting empty, and two

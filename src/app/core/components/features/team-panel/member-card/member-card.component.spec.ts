@@ -18,6 +18,7 @@ function member(overrides: Partial<InspectorMember> = {}): InspectorMember {
     active: true,
     colour: null,
     waiting: 0,
+    description: '',
     ...overrides,
   };
 }
@@ -385,5 +386,171 @@ describe('MemberCardComponent — agent colour', () => {
     expect(tintedSupervisor).toBe('rgb(255, 255, 255)');
     expect(tintedSupervisor).toBe(tintedWorker);
     expect(tintedSupervisor).not.toBe(plainSupervisor);
+  });
+});
+
+/**
+ * THE MEMBER'S DESCRIPTION, on the name's line.
+ *
+ * Two members hired into one role read alike by name and role; the description
+ * is what tells them apart. It is the member's own free text: rendered verbatim,
+ * never translated, and absent (with its separator) when the member has none.
+ */
+describe('MemberCardComponent — description', () => {
+  let fixture: ComponentFixture<MemberCardComponent>;
+  const DESCRIBED = 'Braking system x Urban commute';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MemberCardComponent],
+      providers: [provideTranslateTesting()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(MemberCardComponent);
+  });
+
+  function render(m: InspectorMember): HTMLElement {
+    fixture.componentRef.setInput('member', m);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function seat(overrides: Partial<InspectorMember> = {}): InspectorMember {
+    return member({
+      id: 'seat-1',
+      label: '@Support',
+      kind: 'seat',
+      roleKey: 'inspector.role.seat',
+      active: false,
+      description: '',
+      ...overrides,
+    });
+  }
+
+  it('renders a described member\'s description on the name\'s line, titled in full', () => {
+    const host = render(member({ description: DESCRIBED }));
+
+    const description = host.querySelector<HTMLElement>('.member-description');
+    expect(description).not.toBeNull();
+    // Verbatim, and the `·` separator is not part of the text.
+    expect(description!.textContent!.trim()).toBe(DESCRIBED);
+    expect(description!.getAttribute('title')).toBe(DESCRIBED);
+    const line = host.querySelector('.member-line');
+    expect(line).not.toBeNull();
+    expect(description!.parentElement).toBe(line as HTMLElement);
+    expect(host.querySelector('.member-name')!.parentElement).toBe(line as HTMLElement);
+  });
+
+  it('draws the separator as decoration, before the description', () => {
+    const host = render(member({ description: DESCRIBED }));
+
+    const description = host.querySelector<HTMLElement>('.member-description')!;
+    expect(getComputedStyle(description, '::before').content).toBe('"·"');
+    expect(description.textContent).not.toContain('·');
+  });
+
+  it('renders no description element for an undescribed member', () => {
+    const host = render(member({ description: '' }));
+
+    expect(host.querySelector('.member-description')).toBeNull();
+    expect(host.querySelector('.member-name')?.textContent?.trim()).toBe(
+      'Researcher [Analyst]',
+    );
+  });
+
+  it('renders no description element for an undescribed seat', () => {
+    const host = render(seat());
+
+    expect(host.querySelector('.member-description')).toBeNull();
+  });
+
+  it('leaves the role line unchanged, described or not, for an agent and a seat', () => {
+    const role = (host: HTMLElement): string | undefined =>
+      host.querySelector('.member-role')?.textContent?.trim();
+
+    expect(role(render(member({ description: '' })))).toBe('inspector.role.worker');
+    expect(role(render(member({ description: DESCRIBED })))).toBe('inspector.role.worker');
+    expect(role(render(seat({ description: '' })))).toBe('inspector.role.seat');
+    expect(role(render(seat({ description: DESCRIBED })))).toBe('inspector.role.seat');
+  });
+
+  it('never translates the description, even one that spells an i18n key', () => {
+    setTestTranslations({ inspector: { memberIdle: '<<idle>>' } });
+    const host = render(member({ description: 'inspector.memberIdle' }));
+
+    expect(host.querySelector('.member-description')?.textContent?.trim()).toBe(
+      'inspector.memberIdle',
+    );
+  });
+
+  /**
+   * THE LAYOUT HOLDS at the deepest indent in the inspector's ~310px pane: a
+   * long description ellipsises on the name's line instead of wrapping the card
+   * taller or pushing the status dot out.
+   */
+  it('keeps a 120-character description on one line at the deepest indent', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.width = '310px';
+    host.style.setProperty('--akg-member-indent', '16px');
+
+    const cardOf = (m: InspectorMember): HTMLElement => {
+      render(m);
+      return host.querySelector<HTMLElement>('.member-card')!;
+    };
+
+    const plainHeight = cardOf(member({ depth: 3, description: '' })).offsetHeight;
+    const long = 'x'.repeat(60) + ' ' + 'y'.repeat(59);
+    expect(long.length).toBe(120);
+    const card = cardOf(member({ depth: 3, description: long }));
+
+    expect(card.offsetHeight).toBeGreaterThan(0);
+    expect(card.offsetHeight).toBe(plainHeight);
+    const dot = host.querySelector<HTMLElement>('.member-dot')!;
+    expect(dot.getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right,
+    );
+    // And it is truncated rather than overflowing the line.
+    const description = host.querySelector<HTMLElement>('.member-description')!;
+    expect(description.scrollWidth).toBeGreaterThan(description.clientWidth);
+  });
+
+  describe('aria-label', () => {
+    beforeEach(() => {
+      setTestTranslations({
+        inspector: {
+          openMemberDetails: '<<details:{{agent}}>>',
+          openMemberDetailsDescribed: '<<detailsD:{{agent}}|{{description}}>>',
+          replyAs: '<<replyAs:{{seat}}>>',
+          replyAsDescribed: '<<replyAsD:{{seat}}|{{description}}>>',
+        },
+      });
+    });
+
+    const label = (host: HTMLElement): string | null =>
+      host.querySelector('.member-card')!.getAttribute('aria-label');
+
+    it('names a described agent\'s description', () => {
+      const host = render(member({ label: '@Expert', description: DESCRIBED }));
+
+      expect(label(host)).toBe(`<<detailsD:@Expert|${DESCRIBED}>>`);
+    });
+
+    it('names a described seat\'s description', () => {
+      const host = render(seat({ description: DESCRIBED }));
+
+      expect(label(host)).toBe(`<<replyAsD:@Support|${DESCRIBED}>>`);
+    });
+
+    it('keeps today\'s label for an undescribed agent', () => {
+      const host = render(member({ label: '@Expert', description: '' }));
+
+      expect(label(host)).toBe('<<details:@Expert>>');
+    });
+
+    it('keeps today\'s label for an undescribed seat', () => {
+      const host = render(seat({ description: '' }));
+
+      expect(label(host)).toBe('<<replyAs:@Support>>');
+    });
   });
 });

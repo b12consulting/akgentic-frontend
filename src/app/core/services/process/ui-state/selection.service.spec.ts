@@ -21,6 +21,7 @@ describe('SelectionService', () => {
       category: 0,
       isUserProxy,
       isEntryPoint: false,
+      description: '',
     };
   }
 

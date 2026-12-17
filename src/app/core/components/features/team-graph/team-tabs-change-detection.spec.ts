@@ -70,6 +70,7 @@ describe('The hierarchy pane, mounted the way production mounts it', () => {
       squadId: 's1',
       isUserProxy: false,
       isEntryPoint: false,
+      description: '',
       symbol: 'roundRect',
       category: 0,
     } as NodeInterface;

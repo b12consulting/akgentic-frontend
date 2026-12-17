@@ -356,6 +356,7 @@
     "questionsWaitingOne": "{{count}} question en attente",
     "questionsWaitingMany": "{{count}} questions en attente",
     "replyAs": "Répondre en tant que {{seat}}",
+    "replyAsDescribed": "Répondre en tant que {{seat}} : {{description}}",
     "memberActive": "Actif",
     "memberIdle": "Inactif",
     "tools": "Outils",
@@ -378,7 +379,8 @@
         "abort": "annulée"
       }
     },
-    "openMemberDetails": "Ouvrir la fiche de {{agent}}"
+    "openMemberDetails": "Ouvrir la fiche de {{agent}}",
+    "openMemberDetailsDescribed": "Ouvrir la fiche de {{agent}} : {{description}}"
   },
   "login": {
     "heading": "Connexion",

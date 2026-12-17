@@ -27,6 +27,7 @@ function node(overrides: Partial<NodeInterface> & { name: string }): NodeInterfa
     category: 0,
     isUserProxy: false,
     isEntryPoint: false,
+    description: '',
     ...overrides,
   };
 }
@@ -352,6 +353,21 @@ describe('buildInspectorTeam', () => {
       expect(bare.members[0].waiting).toBe(0);
     });
 
+    it('carries a described node\'s description through verbatim', () => {
+      const view = buildInspectorTeam([
+        node({ name: 'a', actorName: 'A', description: '  Braking system x Urban commute ' }),
+      ]);
+
+      // Copied unchanged: no trim, no translation.
+      expect(view.members[0].description).toBe('  Braking system x Urban commute ');
+    });
+
+    it('gives an undescribed node an empty description', () => {
+      const view = buildInspectorTeam([node({ name: 'a', actorName: 'A' })]);
+
+      expect(view.members[0].description).toBe('');
+    });
+
     it('gives the human a neutral role key rather than a structural one', () => {
       const view = buildInspectorTeam([
         node({ name: 'me', actorName: 'Human-Proxy-0', role: HUMAN_ROLE, isUserProxy: true, isEntryPoint: true }),
@@ -416,6 +432,17 @@ describe('inspectorTeamsEqual', () => {
     ];
     const before = buildInspectorTeam(seatNodes, undefined, new Map());
     const after = buildInspectorTeam(seatNodes, undefined, new Map([['seat', 1]]));
+
+    expect(inspectorTeamsEqual(before, after)).toBe(false);
+  });
+
+  it('fails when only a member\'s description differs', () => {
+    const before = buildInspectorTeam(nodes);
+    const after = buildInspectorTeam([
+      nodes[0],
+      { ...nodes[1], description: 'Braking system x Urban commute' },
+      nodes[2],
+    ]);
 
     expect(inspectorTeamsEqual(before, after)).toBe(false);
   });
