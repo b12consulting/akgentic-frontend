@@ -365,6 +365,73 @@ describe('runGraphStep — transitions', () => {
 });
 
 // ---------------------------------------------------------------------------
+// RunSummaryEvent: a run's own summary lands on the run
+// ---------------------------------------------------------------------------
+
+function runSummary(
+  agent: ActorAddress,
+  parentId: string,
+  t: number,
+  runText = 'Asked @Expert what x is.',
+  threadText = 'Goal: find x. Waiting on @Expert.',
+): EventMessage {
+  return {
+    ...envelope(`evt-sum-${parentId}-${t}`, agent, parentId, t),
+    __model__: `${ORCH}.EventMessage`,
+    event: {
+      __model__: 'akgentic.agent.tool_call_agent.RunSummaryEvent',
+      run_summary: runText,
+      thread_summary: threadText,
+    },
+  };
+}
+
+describe('runGraphStep — RunSummaryEvent', () => {
+  it('lands on run (parent_id, sender) and adds no step', () => {
+    const g = runGraphFold([received('U1', MANAGER, 2), runSummary(MANAGER, 'U1', 3)], '@Human');
+    const r = run(g, k('U1', MANAGER));
+    expect(r.summary).toEqual({
+      run_summary: 'Asked @Expert what x is.',
+      thread_summary: 'Goal: find x. Waiting on @Expert.',
+    });
+    expect(r.steps.length).toBe(1);
+  });
+
+  it('lands on a run that has already closed', () => {
+    const g = runGraphFold(
+      [received('U1', MANAGER, 2), processed('U1', MANAGER, 3), runSummary(MANAGER, 'U1', 4)],
+      '@Human',
+    );
+    expect(run(g, k('U1', MANAGER)).summary?.run_summary).toBe('Asked @Expert what x is.');
+  });
+
+  it('a later summary of the same run replaces the earlier one', () => {
+    const g = runGraphFold(
+      [
+        received('U1', MANAGER, 2),
+        runSummary(MANAGER, 'U1', 3, 'first', 'first thread'),
+        runSummary(MANAGER, 'U1', 4, 'second', 'second thread'),
+      ],
+      '@Human',
+    );
+    expect(run(g, k('U1', MANAGER)).summary).toEqual({
+      run_summary: 'second',
+      thread_summary: 'second thread',
+    });
+  });
+
+  it('a run without a summary has none', () => {
+    const g = runGraphFold([received('U1', MANAGER, 2)], '@Human');
+    expect(run(g, k('U1', MANAGER)).summary).toBeUndefined();
+  });
+
+  it('for an unknown run returns the same reference', () => {
+    const base = runGraphFold([received('U1', MANAGER, 2)], '@Human');
+    expect(runGraphStep(base, runSummary(MANAGER, 'Z', 3), '@Human')).toBe(base);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Passthrough (AC 4): the SAME reference
 // ---------------------------------------------------------------------------
 

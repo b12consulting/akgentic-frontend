@@ -1,16 +1,21 @@
 <!--
   A trace card: the header summarises the work one message of yours caused.
-  Collapsed by default; the whole header toggles, and so does the chevron,
-  which is the keyboard's way in.
+  Collapsed by default; a click anywhere on the card but its open tree
+  toggles it, and so does the chevron, which is the keyboard's way in.
 -->
-<div class="trace-card" [class.open]="open()" [attr.data-trace-root]="summary().root">
+<div
+  class="trace-card"
+  [class.open]="open()"
+  [attr.data-trace-root]="summary().root"
+  (click)="onCardClick($event)"
+>
   @if (continuesFrom(); as asker) {
     <div class="trace-continues">
       {{ 'chat.runTree.continuesTrace' | translate: { agent: (asker.name | displayActorName) } }}
     </div>
   }
 
-  <div class="trace-header" (click)="onToggle()">
+  <div class="trace-header">
     <svg
       class="trace-icon"
       viewBox="0 0 24 24"
@@ -92,6 +97,12 @@
       ></i>
     </button>
   </div>
+
+  <!-- Where the trace stands, in its root agent's latest run summary. -->
+  @if (standing(); as text) {
+    <!-- One line: .trace-standing keeps whitespace (pre-wrap). -->
+    <p class="trace-standing"><span class="trace-standing-label">{{ 'chat.runTree.standing' | translate }}</span> {{ text }}</p>
+  }
 
   @if (open()) {
     <div class="trace-body">

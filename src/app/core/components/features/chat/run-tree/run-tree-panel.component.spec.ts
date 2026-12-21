@@ -592,8 +592,10 @@ describe('RunTreePanelComponent', () => {
     log.appendAll(CASE_5_PREFIX);
     const fixture = mount();
     const card = openCard(fixture, runKey('U1', M));
+    // The run's own avatar is the row's last: the sender's comes first.
     const avatar = (key: string) =>
-      el(fixture).querySelector(`.tree-node[data-run-key="${key}"] .node-avatar`)!.classList;
+      [...el(fixture).querySelectorAll(`.tree-node[data-run-key="${key}"] .node-main .node-avatar`)]
+        .at(-1)!.classList;
     expect(avatar(runKey('S', SUPPORT.agent_id))).toContain('human');
     expect(avatar(runKey('U1', M))).not.toContain('human');
     expect(card.querySelectorAll('.trace-avatar.human').length).toBe(1);

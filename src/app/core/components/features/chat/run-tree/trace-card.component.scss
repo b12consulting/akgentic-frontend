@@ -3,6 +3,8 @@
  */
 
 .trace-card {
+  /* The whole card toggles; its open tree keeps its own pointers. */
+  cursor: pointer;
   margin-left: calc(var(--akg-avatar-gutter) - var(--akg-fold-inset-x));
   padding: 10px var(--akg-fold-inset-x);
   border: 1px solid var(--akg-hairline);
@@ -22,7 +24,6 @@
   align-items: center;
   gap: 0.45rem;
   min-width: 0;
-  cursor: pointer;
 }
 
 .trace-icon {
@@ -128,6 +129,23 @@
 }
 
 .trace-body {
+  cursor: auto;
   margin-top: 4px;
   border-top: 1px solid var(--akg-hairline);
+}
+
+/* Where the trace stands: one muted paragraph under the header, wrapped, not
+   cut — it is the reason to read the card without opening it. */
+.trace-standing {
+  margin: 6px 0 0;
+  color: var(--akg-text-muted);
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.trace-standing-label {
+  color: var(--akg-text);
+  font-weight: 600;
 }

@@ -15,6 +15,7 @@ import {
 } from '../../../../services/process/selectors/run-graph.selector';
 import {
   traceDuration,
+  traceRuns,
   TraceSummary,
 } from '../../../../services/process/selectors/trace-summary';
 import { isHuman } from '../../../../services/process/selectors/actor-kind';
@@ -75,6 +76,22 @@ export class TraceCardComponent {
   private readonly translate = inject(TranslateService);
 
   readonly lead = computed<ActorAddress>(() => this.summary().agents[0]);
+
+  /** Where the trace stands, in the words of the agent it opened on: the
+   *  thread summary of that agent's latest run that published one, or `null`.
+   *  Only the root agent's runs count. Every agent writes a thread summary of
+   *  its own view, and a member that merely ran last — a leaf answering the
+   *  root — speaks for its own slice, not for the conversation you are in. */
+  readonly standing = computed<string | null>(() => {
+    const runs = traceRuns(this.graph(), this.summary().root);
+    const owner = runs[0]?.agent.agent_id;
+    for (let i = runs.length - 1; i >= 0; i--) {
+      if (runs[i].agent.agent_id !== owner) continue;
+      const text = runs[i].summary?.thread_summary;
+      if (text) return text;
+    }
+    return null;
+  });
 
   /** Every agent after the root's, joined by the locale's own list rules —
    *  `Intl.ListFormat`. */
@@ -177,7 +194,19 @@ export class TraceCardComponent {
     this.toggle.emit(this.summary().root);
   }
 
-  /** The chevron sits inside the clickable header: stop the bubbling click so
+  /** The whole card toggles, but not from inside the open tree: its rows
+   *  select runs, and a click there must not fold the card away. Nor does a
+   *  drag that selected the card's text, as when copying its recap. */
+  onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('.trace-body')) return;
+    const selection = document.getSelection();
+    const card = event.currentTarget as Node | null;
+    if (selection && !selection.isCollapsed && card?.contains(selection.anchorNode)) return;
+    this.onToggle();
+  }
+
+  /** The chevron sits inside the clickable card: stop the bubbling click so
    *  the card does not toggle twice. */
   onToggleFromButton(event: MouseEvent): void {
     event.stopPropagation();
