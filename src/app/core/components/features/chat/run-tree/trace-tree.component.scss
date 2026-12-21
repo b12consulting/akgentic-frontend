@@ -1,6 +1,7 @@
 /*
  * The run tree inside an open trace card. The card's muted type, tokens only;
- * a node is two lines, the second a row of small chips.
+ * a node reads top-down: sender → agent, the message, a row of small chips,
+ * then the run's own recap.
  */
 
 .tree {
@@ -43,7 +44,7 @@
 }
 
 /*
- * THE ROW'S BOX: both lines and the status, one block. Hover, selection and
+ * THE ROW'S BOX: every line and the status, one block. Hover, selection and
  * the flash ring all paint here, so none of them stops at line 1. The chevron
  * stays outside it, in its own lane.
  *

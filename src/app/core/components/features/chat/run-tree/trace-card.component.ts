@@ -195,10 +195,14 @@ export class TraceCardComponent {
   }
 
   /** The whole card toggles, but not from inside the open tree: its rows
-   *  select runs, and a click there must not fold the card away. */
+   *  select runs, and a click there must not fold the card away. Nor does a
+   *  drag that selected the card's text, as when copying its recap. */
   onCardClick(event: MouseEvent): void {
     const target = event.target as Element | null;
     if (target?.closest('.trace-body')) return;
+    const selection = document.getSelection();
+    const card = event.currentTarget as Node | null;
+    if (selection && !selection.isCollapsed && card?.contains(selection.anchorNode)) return;
     this.onToggle();
   }
 

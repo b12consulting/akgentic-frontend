@@ -98,7 +98,7 @@
     </button>
   </div>
 
-  <!-- Where the trace stands, from its agents' own run summaries. -->
+  <!-- Where the trace stands, in its root agent's latest run summary. -->
   @if (standing(); as text) {
     <!-- One line: .trace-standing keeps whitespace (pre-wrap). -->
     <p class="trace-standing"><span class="trace-standing-label">{{ 'chat.runTree.standing' | translate }}</span> {{ text }}</p>

@@ -145,6 +145,26 @@ describe('TraceCardComponent', () => {
       (fixture.nativeElement.querySelector('.trace-standing') as HTMLElement).click();
       expect(emitted).toEqual([U1]);
     });
+
+    it('selecting the recap to copy it does not toggle the card', () => {
+      renderWithGraph([
+        ...MANY,
+        runSummary(MANAGER, 'U1', 10, 'Asked two members.', 'Waiting on both.'),
+      ]);
+      const emitted: string[] = [];
+      fixture.componentInstance.toggle.subscribe((k) => emitted.push(k));
+      const recap = fixture.nativeElement.querySelector('.trace-standing') as HTMLElement;
+      const selection = document.getSelection()!;
+      try {
+        selection.selectAllChildren(recap);
+        recap.click();
+        expect(emitted).toEqual([]);
+      } finally {
+        selection.removeAllRanges();
+      }
+      recap.click();
+      expect(emitted).toEqual([U1]);
+    });
   });
 
   describe('the four header titles, in the shipped English', () => {
