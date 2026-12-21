@@ -137,38 +137,42 @@ module.exports = tseslint.config(
           // same default-deny, and the external allow lists at the bottom of
           // this array are what that default then needs.
           checkAllOrigins: true,
-          rules: [
+          policies: [
             // protocol imports nothing app-internal.
-            { from: { type: 'protocol' }, disallow: { to: { type: '*' } } },
+            { from: { element: { type: 'protocol' } }, disallow: { to: { element: { type: '*' } } } },
 
-            { from: { type: 'shared' }, allow: { to: { type: ['protocol'] } } },
+            { from: { element: { type: 'shared' } }, allow: { to: { element: { type: ['protocol'] } } } },
 
             {
-              from: { type: 'platform' },
-              allow: { to: { type: ['protocol', 'shared'] } },
+              from: { element: { type: 'platform' } },
+              allow: { to: { element: { type: ['protocol', 'shared'] } } },
             },
 
             // --- the data layer's own DAG, unchanged by the move -------------
-            { from: { type: 'svc-models' }, allow: { to: { type: ['protocol'] } } },
+            { from: { element: { type: 'svc-models' } }, allow: { to: { element: { type: ['protocol'] } } } },
             {
-              from: { type: 'svc-event' },
-              allow: { to: { type: ['svc-models', 'platform', 'protocol'] } },
+              from: { element: { type: 'svc-event' } },
+              allow: { to: { element: { type: ['svc-models', 'platform', 'protocol'] } } },
             },
             {
               // MUST NOT reach ui-state: a selector that read the selection
               // would make "what is derived" depend on "what is open".
-              from: { type: 'svc-selectors' },
+              from: { element: { type: 'svc-selectors' } },
               allow: {
                 to: {
-                  type: ['svc-event', 'svc-models', 'platform', 'shared', 'protocol', 'services'],
+                  element: {
+                    type: ['svc-event', 'svc-models', 'platform', 'shared', 'protocol', 'services'],
+                  },
                 },
               },
             },
             {
-              from: { type: 'svc-ui-state' },
+              from: { element: { type: 'svc-ui-state' } },
               allow: {
                 to: {
-                  type: ['svc-selectors', 'svc-event', 'svc-models', 'platform', 'protocol', 'services'],
+                  element: {
+                    type: ['svc-selectors', 'svc-event', 'svc-models', 'platform', 'protocol', 'services'],
+                  },
                 },
               },
             },
@@ -187,42 +191,46 @@ module.exports = tseslint.config(
               // `svc-ui-state` reaches back. The two real edges are
               // `SelectionService` and `FeedbackService`, both required by
               // `process.providers.ts`, which declares the composed stack.
-              from: { type: 'svc-session' },
+              from: { element: { type: 'svc-session' } },
               allow: {
                 to: {
-                  type: [
-                    'svc-event',
-                    'svc-selectors',
-                    'svc-ui-state',
-                    'svc-models',
-                    'platform',
-                    'shared',
-                    'protocol',
-                    'services',
-                  ],
+                  element: {
+                    type: [
+                      'svc-event',
+                      'svc-selectors',
+                      'svc-ui-state',
+                      'svc-models',
+                      'platform',
+                      'shared',
+                      'protocol',
+                      'services',
+                    ],
+                  },
                 },
               },
             },
             {
-              from: { type: 'svc-workspace' },
-              allow: { to: { type: ['platform', 'protocol'] } },
+              from: { element: { type: 'svc-workspace' } },
+              allow: { to: { element: { type: ['platform', 'protocol'] } } },
             },
             {
               // The other features' services. They may read the process feature's
               // selectors and node type — the inspector's member selector does,
               // and that is the whole reason the inspector is mounted from inside
               // the process view rather than beside it.
-              from: { type: 'services' },
+              from: { element: { type: 'services' } },
               allow: {
                 to: {
-                  type: [
-                    'platform',
-                    'shared',
-                    'protocol',
-                    'svc-selectors',
-                    'svc-models',
-                    'services',
-                  ],
+                  element: {
+                    type: [
+                      'platform',
+                      'shared',
+                      'protocol',
+                      'svc-selectors',
+                      'svc-models',
+                      'services',
+                    ],
+                  },
                 },
               },
             },
@@ -230,8 +238,8 @@ module.exports = tseslint.config(
             // --- primitives: may reach platform, shared, protocol and each
             // other. NOT services, and not a view layer.
             {
-              from: { type: 'primitives' },
-              allow: { to: { type: ['primitives', 'platform', 'shared', 'protocol'] } },
+              from: { element: { type: 'primitives' } },
+              allow: { to: { element: { type: ['primitives', 'platform', 'shared', 'protocol'] } } },
             },
 
             // --- features: the library ---------------------------------------
@@ -257,23 +265,25 @@ module.exports = tseslint.config(
             // to populate it. That is a review rule, not a lint rule, and
             // saying so here is better than implying the linter checks it.
             {
-              from: { type: 'features' },
+              from: { element: { type: 'features' } },
               allow: {
                 to: {
-                  type: [
-                    'features',
-                    'primitives',
-                    'services',
-                    'svc-models',
-                    'svc-event',
-                    'svc-selectors',
-                    'svc-ui-state',
-                    'svc-workspace',
-                    'svc-session',
-                    'platform',
-                    'shared',
-                    'protocol',
-                  ],
+                  element: {
+                    type: [
+                      'features',
+                      'primitives',
+                      'services',
+                      'svc-models',
+                      'svc-event',
+                      'svc-selectors',
+                      'svc-ui-state',
+                      'svc-workspace',
+                      'svc-session',
+                      'platform',
+                      'shared',
+                      'protocol',
+                    ],
+                  },
                 },
               },
             },
@@ -284,24 +294,26 @@ module.exports = tseslint.config(
             // the header. Nothing may reach BACK into it, which is what makes a
             // second UI possible: `ui/` is the tier you replace.
             {
-              from: { type: 'ui' },
+              from: { element: { type: 'ui' } },
               allow: {
                 to: {
-                  type: [
-                    'ui',
-                    'features',
-                    'primitives',
-                    'services',
-                    'svc-models',
-                    'svc-event',
-                    'svc-selectors',
-                    'svc-session',
-                    'svc-ui-state',
-                    'svc-workspace',
-                    'platform',
-                    'shared',
-                    'protocol',
-                  ],
+                  element: {
+                    type: [
+                      'ui',
+                      'features',
+                      'primitives',
+                      'services',
+                      'svc-models',
+                      'svc-event',
+                      'svc-selectors',
+                      'svc-session',
+                      'svc-ui-state',
+                      'svc-workspace',
+                      'platform',
+                      'shared',
+                      'protocol',
+                    ],
+                  },
                 },
               },
             },
@@ -344,8 +356,8 @@ module.exports = tseslint.config(
             // particular no rendering library, which is what makes `shared`
             // safe for every tier above it to depend on.
             {
-              from: { type: 'shared' },
-              to: { origin: 'external' },
+              from: { element: { type: 'shared' } },
+              to: { module: { origin: 'external' } },
               allow: {
                 dependency: [
                   { source: '@angular/core' },
@@ -358,8 +370,8 @@ module.exports = tseslint.config(
             // Routing, HTTP, translation, reactivity: the framework services
             // the app is built on. No component library.
             {
-              from: { type: 'platform' },
-              to: { origin: 'external' },
+              from: { element: { type: 'platform' } },
+              to: { module: { origin: 'external' } },
               allow: {
                 dependency: [
                   { source: '@angular/core' },
@@ -393,17 +405,19 @@ module.exports = tseslint.config(
             // lists among the route's providers.
             {
               from: {
-                type: [
-                  'svc-models',
-                  'svc-event',
-                  'svc-selectors',
-                  'svc-ui-state',
-                  'svc-workspace',
-                  'svc-session',
-                  'services',
-                ],
+                element: {
+                  type: [
+                    'svc-models',
+                    'svc-event',
+                    'svc-selectors',
+                    'svc-ui-state',
+                    'svc-workspace',
+                    'svc-session',
+                    'services',
+                  ],
+                },
               },
-              to: { origin: 'external' },
+              to: { module: { origin: 'external' } },
               allow: {
                 dependency: [
                   { source: '@angular/core' },
@@ -424,8 +438,8 @@ module.exports = tseslint.config(
             // and only it, which is why this matches the specifier rather than
             // the package.
             {
-              from: { type: 'primitives' },
-              to: { origin: 'external' },
+              from: { element: { type: 'primitives' } },
+              to: { module: { origin: 'external' } },
               allow: {
                 dependency: [
                   { source: '@angular/core' },
@@ -440,8 +454,8 @@ module.exports = tseslint.config(
             // between PrimeNG, echarts, Monaco, markdown and the rest — and an
             // allow list here would be maintenance with no invariant behind it.
             {
-              from: { type: ['features', 'ui'] },
-              to: { origin: 'external' },
+              from: { element: { type: ['features', 'ui'] } },
+              to: { module: { origin: 'external' } },
               allow: { dependency: [{ source: '**' }] },
             },
           ],
