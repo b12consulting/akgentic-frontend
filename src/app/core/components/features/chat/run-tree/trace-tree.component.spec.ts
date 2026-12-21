@@ -12,6 +12,7 @@ import {
   MANAGER,
   processed,
   received,
+  runSummary,
   sent,
   SUPPORT,
   toolCall,
@@ -88,6 +89,37 @@ describe('TraceTreeComponent', () => {
     fixture.detectChanges();
   }
 
+  describe("a run's own summary", () => {
+    const LOG: AkgenticMessage[] = [
+      sent('U1', HUMAN, MANAGER, null, 1),
+      received('U1', MANAGER, 2),
+      runSummary(MANAGER, 'U1', 3, 'Greeted the team.', 'The whole thread so far.'),
+      processed('U1', MANAGER, 4),
+    ];
+
+    it('shows what the run did and never the thread summary', () => {
+      render(LOG);
+      expect(text(node(ROOT).querySelector('.node-summary'))).toBe('Recap: Greeted the team.');
+      expect(text(node(ROOT))).not.toContain('The whole thread so far.');
+    });
+
+    it('reads top-down: names, message, chips, then the summary in italics', () => {
+      render(LOG);
+      const body = node(ROOT).querySelector('.rn-body')!;
+      const order = Array.from(body.children).map((c) => c.classList[0]);
+      expect(order).toEqual(['node-line', 'node-message', 'node-chips', 'node-summary']);
+      expect(fontStyles(node(ROOT), ['.node-message', '.node-summary'])).toEqual([
+        'normal',
+        'italic',
+      ]);
+    });
+
+    it('shows nothing for a run without a summary', () => {
+      render(LOG.filter((m) => !m.__model__?.includes('EventMessage')));
+      expect(node(ROOT).querySelector('.node-summary')).toBeNull();
+    });
+  });
+
   it('starts with only the root expanded; the others fold and show message chips', () => {
     render(CASE_2);
     expect(visibleKeys()).toEqual([ROOT, k('De', EXPERT), k('Da', ASSISTANT)]);
@@ -113,12 +145,17 @@ describe('TraceTreeComponent', () => {
     expect(node(k('Re', MANAGER)).getAttribute('data-depth')).toBe('2');
   });
 
-  it('two-line node: agent, a ← naming the sender, the trigger excerpt, the status', () => {
+  it('run node: sender → agent, then the message on its own line, the status', () => {
     render(CASE_2);
     const expert = node(k('De', EXPERT));
+    const avatars = Array.from(expert.querySelectorAll('.node-main .node-avatar')).map(text);
+    expect(avatars).toEqual(['M', 'E']);
+    expect(text(expert.querySelector('.node-sender'))).toBe('@Manager');
+    expect(text(expert.querySelector('.node-to'))).toBe('→');
     expect(text(expert.querySelector('.node-agent'))).toBe('@Expert');
-    expect(expert.querySelector('.node-from')!.getAttribute('title')).toBe('from @Manager');
-    expect(text(expert.querySelector('.node-excerpt'))).toBe('“content of De”');
+    // The message is its own line, under the names, not inside line 1.
+    expect(text(expert.querySelector('.node-message'))).toBe('content of De');
+    expect(expert.querySelector('.node-line .node-message')).toBeNull();
     // De: received at 6, processed at 9.
     expect(text(expert.querySelector('.node-status'))).toBe('3s');
     expect(expert.querySelector('.node-status .pi-check')).not.toBeNull();
@@ -408,9 +445,13 @@ describe('TraceTreeComponent', () => {
       const row = host().querySelector<HTMLElement>('.tree-human')!;
       expect(row.tagName).toBe('LI');
       expect(row.closest('button')).toBeNull();
+      // As a run row: sender → recipient, then the message on its own line.
+      expect(text(row.querySelector('.node-sender'))).toBe('@Manager');
+      expect(text(row.querySelector('.node-to'))).toBe('→');
       expect(text(row.querySelector('.node-agent'))).toBe('@Human');
-      expect(row.querySelector('.node-from')!.getAttribute('title')).toBe('from @Manager');
-      expect(text(row.querySelector('.node-excerpt'))).toBe('“content of Q”');
+      expect(Array.from(row.querySelectorAll('.node-avatar')).map(text)).toEqual(['M', 'H']);
+      expect(text(row.querySelector('.node-message'))).toBe('content of Q');
+      expect(row.querySelector('.node-line .node-message')).toBeNull();
 
       const hovered: (string | null)[] = [];
       const shown: string[] = [];

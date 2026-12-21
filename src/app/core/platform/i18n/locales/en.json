@@ -115,6 +115,7 @@
       "submit": "Submit"
     },
     "runTree": {
+      "standing": "Recap:",
       "messageSent": "Message sent",
       "messagesSent": "Messages sent",
       "notReceivedYet": "→ {{agent}} · not received yet",
@@ -143,9 +144,9 @@
       "expand": "Show the runs in this trace",
       "collapse": "Hide the runs in this trace",
       "node": {
-        "from": "from {{agent}}",
         "humanSeat": "human seat",
         "sentNothing": "sent nothing",
+        "recap": "Recap:",
         "tookInOne": "took in 1 message",
         "tookInMany": "took in {{count}} messages",
         "after": "after {{tool}}…",

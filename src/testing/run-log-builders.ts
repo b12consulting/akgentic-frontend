@@ -247,3 +247,22 @@ export function cleared(id: string, agent: ActorAddress, t: number): EventMessag
     },
   };
 }
+
+/** A run's own summary, as `ToolCallAgent` publishes it at the end of a run. */
+export function runSummary(
+  agent: ActorAddress,
+  parentId: string,
+  t: number,
+  runText: string,
+  threadText: string,
+): EventMessage {
+  return {
+    ...envelope(`evt-sum-${parentId}-${t}`, agent, parentId, t),
+    __model__: `${ORCH}.EventMessage`,
+    event: {
+      __model__: 'akgentic.agent.tool_call_agent.RunSummaryEvent',
+      run_summary: runText,
+      thread_summary: threadText,
+    },
+  };
+}

@@ -525,6 +525,21 @@ export interface ToolReturnEvent {
   success: boolean;
 }
 
+/**
+ * Inner event payload carrying a run's own summary, mirroring akgentic-agent's
+ * `RunSummaryEvent` (emitted by `ToolCallAgent` at the end of each run). Same
+ * `EventMessage` passthrough and inner-`__model__` discrimination as
+ * `ToolCallEvent`. It names no run itself: the envelope does — `sender` is the
+ * agent, `parent_id` the message the run handled.
+ */
+export interface RunSummaryEvent {
+  __model__: string; // contains 'RunSummaryEvent'
+  /** What the run did. */
+  run_summary: string;
+  /** Where the whole conversation stands after it. */
+  thread_summary: string;
+}
+
 // ---------------------------------------------------------------------------
 // Per-tool argument shapes for the nine mutating workspace tools (ADR-031 §D6).
 //
@@ -941,6 +956,13 @@ export function isToolCallEvent(
   event: { __model__?: string } | null | undefined,
 ): event is ToolCallEvent {
   return !!event?.__model__?.includes('ToolCallEvent');
+}
+
+/** Inner-event check: true when an `EventMessage` carries a `RunSummaryEvent`. */
+export function isRunSummaryEvent(
+  event: { __model__?: string } | null | undefined,
+): event is RunSummaryEvent {
+  return !!event?.__model__?.includes('RunSummaryEvent');
 }
 
 /**

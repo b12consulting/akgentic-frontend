@@ -9,6 +9,7 @@ import {
   MANAGER,
   processed,
   received,
+  runSummary,
   sent,
   SUPPORT,
   toolCall,
@@ -88,6 +89,62 @@ describe('TraceCardComponent', () => {
       providers: [provideTranslateTesting(), TraceFoldState, RunSelectionState],
     }).compileComponents();
     fixture = TestBed.createComponent(TraceCardComponent);
+  });
+
+  describe('where the trace stands, from its runs\' own summaries', () => {
+    beforeEach(() => setTestTranslations(en));
+
+    function renderWithGraph(log: AkgenticMessage[]): void {
+      fixture.componentRef.setInput('graph', runGraphFold(log, '@Human'));
+      render(summaryOf(log));
+    }
+
+    it('shows nothing when no run published a summary', () => {
+      renderWithGraph(MANY);
+      expect(fixture.nativeElement.querySelector('.trace-standing')).toBeNull();
+    });
+
+    it("shows the root agent's thread summary, even when a member's run ended later", () => {
+      renderWithGraph([
+        ...MANY,
+        runSummary(MANAGER, 'U1', 10, 'Asked two members.', 'Waiting on @Expert and @Assistant.'),
+        runSummary(ASSISTANT, 'Da', 11, 'Answered @Manager.', 'Half the answers are in.'),
+      ]);
+      expect(text('.trace-standing')).toBe(
+        'Recap: Waiting on @Expert and @Assistant.',
+      );
+    });
+
+    it("shows nothing when only members published, never a member's view", () => {
+      renderWithGraph([
+        ...MANY,
+        runSummary(ASSISTANT, 'Da', 11, 'Answered @Manager.', 'Half the answers are in.'),
+      ]);
+      expect(fixture.nativeElement.querySelector('.trace-standing')).toBeNull();
+    });
+
+    it("takes the root agent's latest run when it ran more than once", () => {
+      renderWithGraph([
+        ...MANY,
+        runSummary(MANAGER, 'U1', 10, 'Asked two members.', 'Waiting on both.'),
+        sent('Ra', ASSISTANT, MANAGER, 'Da', 12),
+        received('Ra', MANAGER, 13),
+        runSummary(MANAGER, 'Ra', 14, 'Read the answer.', 'One answer in, @Expert pending.'),
+        processed('Ra', MANAGER, 15),
+      ]);
+      expect(text('.trace-standing')).toBe('Recap: One answer in, @Expert pending.');
+    });
+
+    it('a click on the recap toggles the card, as the header does', () => {
+      renderWithGraph([
+        ...MANY,
+        runSummary(MANAGER, 'U1', 10, 'Asked two members.', 'Waiting on both.'),
+      ]);
+      const emitted: string[] = [];
+      fixture.componentInstance.toggle.subscribe((k) => emitted.push(k));
+      (fixture.nativeElement.querySelector('.trace-standing') as HTMLElement).click();
+      expect(emitted).toEqual([U1]);
+    });
   });
 
   describe('the four header titles, in the shipped English', () => {
@@ -196,6 +253,16 @@ describe('TraceCardComponent', () => {
     expect(emitted).toEqual([U1]);
     (el.querySelector('.trace-header') as HTMLElement).click();
     expect(emitted).toEqual([U1, U1]);
+  });
+
+  it('the whole card toggles, but a click inside the open tree does not', () => {
+    const el = render(summaryOf(CASE_1), true);
+    const emitted: string[] = [];
+    fixture.componentInstance.toggle.subscribe((k) => emitted.push(k));
+    (el.querySelector('.trace-card') as HTMLElement).click();
+    expect(emitted).toEqual([U1]);
+    (el.querySelector('.trace-body') as HTMLElement).click();
+    expect(emitted).toEqual([U1]);
   });
 
   it('heads a continued trace with the asker', () => {

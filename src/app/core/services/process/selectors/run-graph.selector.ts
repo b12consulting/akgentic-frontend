@@ -13,11 +13,13 @@ import {
   isHandledMessage,
   isProcessedMessage,
   isReceivedMessage,
+  isRunSummaryEvent,
   isSentMessage,
   isToolCallEvent,
   isToolReturnEvent,
   ProcessedMessage,
   ReceivedMessage,
+  RunSummaryEvent,
   SentMessage,
   ToolCallEvent,
   ToolReturnEvent,
@@ -102,6 +104,15 @@ export interface Run {
    *  SEAT's — a user proxy that is not the team's entry point. Read through
    *  `isHumanSeat`. */
   seat: boolean;
+  /** The run's own summary, when its agent published one (`RunSummaryEvent`).
+   *  Absent for an agent that publishes none. */
+  summary?: RunSummary;
+}
+
+/** What a run said of itself at its end. */
+export interface RunSummary {
+  run_summary: string;
+  thread_summary: string;
 }
 
 export interface RunMessage {
@@ -335,9 +346,28 @@ function applyToolReturn(
   return withRun(graph, { ...run, steps });
 }
 
+/** A run's summary names its run by key, like a tool return, so one landing
+ *  after `ProcessedMessage` still lands on the closed run. */
+function applyRunSummary(
+  graph: RunGraph,
+  msg: EventMessage,
+  event: RunSummaryEvent,
+): RunGraph {
+  const run = runOf(graph, msg.parent_id, msg.sender?.agent_id);
+  if (run === undefined) return graph;
+  return withRun(graph, {
+    ...run,
+    summary: {
+      run_summary: event.run_summary ?? '',
+      thread_summary: event.thread_summary ?? '',
+    },
+  });
+}
+
 function applyEvent(graph: RunGraph, msg: EventMessage): RunGraph {
   const inner: { __model__?: string } | null | undefined = msg.event;
   if (isToolCallEvent(inner)) return applyToolCall(graph, msg, inner);
+  if (isRunSummaryEvent(inner)) return applyRunSummary(graph, msg, inner);
   if (isToolReturnEvent(inner)) return applyToolReturn(graph, msg, inner);
   return graph;
 }

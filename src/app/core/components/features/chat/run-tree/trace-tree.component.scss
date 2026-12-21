@@ -197,17 +197,42 @@
   }
 }
 
-.node-agent {
-  flex: 0 0 auto;
-  color: var(--akg-text);
+/* Both names give way on a narrow panel rather than widen the row: each
+   shrinks to an ellipsis, the avatars and the arrow stay whole. */
+.node-agent,
+.node-sender {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 
-/* The trigger, quoted, after its arrow: both muted, under the strong name. */
-.node-from {
-  flex: 0 0 auto;
-  cursor: help;
+.node-agent {
+  color: var(--akg-text);
+}
+
+/* The sender of the message the run handles: named, but a step below the
+   agent that ran on it. */
+.node-sender {
   color: var(--akg-text-muted);
+}
+
+.node-to {
+  flex: 0 0 auto;
+  color: var(--akg-text-muted);
+}
+
+/* The message the run handles, on its own line under the names. */
+.node-message {
+  padding-left: 4px;
+  margin: 6px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--akg-text);
+  font-size: 12.5px;
 }
 
 .node-excerpt {
@@ -275,14 +300,13 @@
   background: var(--akg-attention-fg);
 }
 
-/* Line 2 starts under the agent's name: past `.node-main`'s padding, the
-   avatar and the gap after it. */
+/* The lines under the names sit just inside the first avatar's edge. */
 .node-chips {
+  padding-left: 4px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 4px;
-  padding-left: calc(2px + 18px + 0.4rem);
+  margin-top: 6px;
 
   &:empty {
     display: none;
@@ -350,8 +374,24 @@
 }
 
 /* A person, the entry point or a seat: the human ground, as the Team card. */
-.tree-human .node-avatar,
 .node-avatar.human {
   background: var(--akg-avatar-human-bg);
   color: var(--akg-avatar-human-fg);
+}
+
+/* A run's own summary, under its chips and aligned with them: "Recap: …",
+   all in italics, the label a step stronger. */
+.node-summary {
+  padding-left: 4px;
+  margin: 6px 0 0;
+  color: var(--akg-text-muted);
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.node-summary-label {
+  color: var(--akg-text);
+  font-weight: 600;
 }
