@@ -116,13 +116,18 @@ export class LibraryService {
     this.put(kind, await this.api.create(kind, record));
   }
 
-  /** Rejects as `create` does. */
+  /** Rejects as `create` does. A record that no longer exists leaves the list. */
   async update<K extends LibraryKind>(
     kind: K,
     id: string,
     record: LibraryUpdates[K],
   ): Promise<void> {
-    this.put(kind, await this.api.update(kind, id, record));
+    try {
+      this.put(kind, await this.api.update(kind, id, record));
+    } catch (err) {
+      if (isNotFound(err)) this.drop(kind, id);
+      throw err;
+    }
   }
 
   /**

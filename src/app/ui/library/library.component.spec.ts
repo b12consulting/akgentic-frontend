@@ -258,6 +258,16 @@ describe('LibraryComponent', () => {
     expect(detail()?.textContent).not.toContain('content of a');
   });
 
+  it('puts the controls before the text, so that a long skill opens at its start', async () => {
+    api.get.and.resolveTo(makeSkill({ content: 'text' }));
+    await render();
+    await click(rows()[0]);
+
+    // The dialog focuses the first control, and scrolls to it.
+    const position = control('edit').compareDocumentPosition(detail()!.querySelector('markdown')!);
+    expect(position).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   describe('who may write', () => {
     const SHARED = makeSkill({ owner: SHARED_OWNER, content: 'text' });
 

@@ -116,27 +116,7 @@
   @if (opened) {
     <div class="library__detail">
       <app-library-record-meta [record]="opened.record" [currentUserId]="currentUserId()" />
-      @if (opened.kind === "memories") {
-        <p class="library__memory-text">{{ opened.record.text }}</p>
-        @if (opened.record.tag) {
-          <p class="library__row-detail">{{ opened.record.tag }}</p>
-        }
-      } @else {
-        <p class="library__row-detail">{{ opened.record.description }}</p>
-        @switch (opened.status) {
-          @case ("loading") {
-            <p class="library__notice" role="status">{{ "library.loading" | translate }}</p>
-          }
-          @case ("error") {
-            <p class="library__detail-error" role="alert">
-              {{ "library.detailError" | translate }}
-            </p>
-          }
-          @default {
-            <markdown [data]="opened.content"></markdown>
-          }
-        }
-      }
+      <!-- Before the text: the dialog focuses the first control, and scrolls to it. -->
       @if (canWrite(opened)) {
         <div class="library__detail-actions">
           @if (opened.kind === "memories" || opened.status === "ready") {
@@ -160,6 +140,27 @@
             data-test="delete"
           ></button>
         </div>
+      }
+      @if (opened.kind === "memories") {
+        <p class="library__memory-text">{{ opened.record.text }}</p>
+        @if (opened.record.tag) {
+          <p class="library__row-detail">{{ opened.record.tag }}</p>
+        }
+      } @else {
+        <p class="library__row-detail">{{ opened.record.description }}</p>
+        @switch (opened.status) {
+          @case ("loading") {
+            <p class="library__notice" role="status">{{ "library.loading" | translate }}</p>
+          }
+          @case ("error") {
+            <p class="library__detail-error" role="alert">
+              {{ "library.detailError" | translate }}
+            </p>
+          }
+          @default {
+            <markdown [data]="opened.content"></markdown>
+          }
+        }
       }
     </div>
   }

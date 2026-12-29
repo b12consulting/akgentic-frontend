@@ -146,6 +146,14 @@ describe('LibraryService', () => {
       expect(service.memories().records).toEqual([a, b]);
     });
 
+    it('drops a record that an update finds unknown, and still rejects', async () => {
+      api.update.and.rejectWith(new HttpError('m', 404, {}));
+      await expectAsync(
+        service.update('memories', 'a', { ...memory, expected_version: 1 }),
+      ).toBeRejected();
+      expect(service.memories().records).toEqual([b]);
+    });
+
     it('puts a reloaded record in the list', async () => {
       const current = makeMemory({ id: 'a', version: 4 });
       api.get.and.resolveTo(current);
