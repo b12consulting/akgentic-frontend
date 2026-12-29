@@ -1,4 +1,4 @@
-import { inject, Injectable, signal, WritableSignal } from '@angular/core';
+import { computed, inject, Injectable, signal, WritableSignal } from '@angular/core';
 
 import { HttpError } from '../../platform/http/fetch.service';
 import { LibraryApiService } from '../../platform/http/library-api.service';
@@ -8,6 +8,7 @@ import {
   LibraryRecords,
   LibraryUpdates,
   MemoryRecord,
+  SkillRecord,
   SkillSummary,
 } from '../../protocol/library.interface';
 
@@ -41,8 +42,8 @@ function withoutRecord<T extends { id: string }>(
   return (records) => records.filter(({ id }) => id !== removed);
 }
 
-function isNotFound(err: unknown): boolean {
-  return err instanceof HttpError && err.status === 404;
+function hasStatus(err: unknown, status: number): boolean {
+  return err instanceof HttpError && err.status === status;
 }
 
 /**
@@ -59,6 +60,7 @@ export class LibraryService {
   private readonly api = inject(LibraryApiService);
 
   private readonly skillList = signal<LibraryList<SkillSummary>>({ status: 'loading', records: [] });
+  /** Every memory of the server, those an agent deleted included. */
   private readonly memoryList = signal<LibraryList<MemoryRecord>>({
     status: 'loading',
     records: [],
@@ -67,7 +69,17 @@ export class LibraryService {
 
   readonly skills = this.skillList.asReadonly();
   /** Without the memories an agent deleted. */
-  readonly memories = this.memoryList.asReadonly();
+  readonly memories = computed<LibraryList<MemoryRecord>>(() => {
+    const { status, records } = this.memoryList();
+    return { status, records: records.filter(({ deleted_at }) => !deleted_at) };
+  });
+  /** Those an agent deleted, the last one first. */
+  readonly deletedMemories = computed<readonly MemoryRecord[]>(() => {
+    const deletedAt = (memory: MemoryRecord): number => Date.parse(memory.deleted_at ?? '');
+    return this.memoryList()
+      .records.filter(({ deleted_at }) => deleted_at)
+      .sort((a, b) => deletedAt(b) - deletedAt(a));
+  });
   readonly opened = this.openedRecord.asReadonly();
 
   /** Start afresh: no open record, and both lists read again. */
@@ -82,9 +94,7 @@ export class LibraryService {
   }
 
   loadMemories(): Promise<void> {
-    return this.loadList(this.memoryList, async () =>
-      (await this.api.listMemories()).filter((memory) => !memory.deleted_at),
-    );
+    return this.loadList(this.memoryList, () => this.api.listMemories());
   }
 
   openMemory(record: MemoryRecord): void {
@@ -125,7 +135,25 @@ export class LibraryService {
     try {
       this.put(kind, await this.api.update(kind, id, record));
     } catch (err) {
-      if (isNotFound(err)) this.drop(kind, id);
+      if (hasStatus(err, 404)) this.drop(kind, id);
+      throw err;
+    }
+  }
+
+  /**
+   * Rejects as `create` does. A record that no longer exists leaves the list, and
+   * one that changed is read again, without a second try.
+   */
+  async restore<K extends LibraryKind>(
+    kind: K,
+    { id, version: expected_version }: Pick<LibraryRecords[K], 'id' | 'version'>,
+    version: number,
+  ): Promise<void> {
+    try {
+      this.put(kind, await this.api.restore(kind, id, { version, expected_version }));
+    } catch (err) {
+      if (hasStatus(err, 404)) this.drop(kind, id);
+      if (hasStatus(err, 409)) await this.reload(kind, id).catch(() => undefined);
       throw err;
     }
   }
@@ -139,33 +167,45 @@ export class LibraryService {
     try {
       record = await this.api.get(kind, id);
     } catch (err) {
-      if (!isNotFound(err)) throw err;
-      this.drop(kind, id);
-      return null;
-    }
-    if ('deleted_at' in record && record.deleted_at) {
+      if (!hasStatus(err, 404)) throw err;
       this.drop(kind, id);
       return null;
     }
     this.put(kind, record);
+    if ('deleted_at' in record && record.deleted_at) {
+      this.closeRecord(kind, id);
+      return null;
+    }
     return record;
   }
 
-  /** Final. Never rejects: a failure has had its toast, and the record stays. */
-  async remove(kind: LibraryKind, id: string): Promise<void> {
+  /**
+   * Final. Whether the record is gone. Never rejects: a failure has had its
+   * toast, and the record stays.
+   */
+  async remove(kind: LibraryKind, id: string): Promise<boolean> {
     try {
       await this.api.delete(kind, id);
     } catch (err) {
-      if (!isNotFound(err)) return;
+      if (!hasStatus(err, 404)) return false;
     }
     this.drop(kind, id);
+    return true;
   }
 
+  /** In its list, and in the detail if it is the open record. */
   private put(kind: LibraryKind, record: LibraryRecords[LibraryKind]): void {
+    const open = this.isOpen(kind, record.id);
     if (kind === 'skills') {
-      this.change(this.skillList, () => this.loadSkills(), withRecord(record as SkillSummary));
+      const skill = record as SkillRecord;
+      this.change(this.skillList, () => this.loadSkills(), withRecord<SkillSummary>(skill));
+      if (open) {
+        this.openedRecord.set({ kind, record: skill, status: 'ready', content: skill.content });
+      }
     } else {
-      this.change(this.memoryList, () => this.loadMemories(), withRecord(record as MemoryRecord));
+      const memory = record as MemoryRecord;
+      this.change(this.memoryList, () => this.loadMemories(), withRecord(memory));
+      if (open) this.openMemory(memory);
     }
   }
 
@@ -175,10 +215,16 @@ export class LibraryService {
     } else {
       this.change(this.memoryList, () => this.loadMemories(), withoutRecord(id));
     }
+    this.closeRecord(kind, id);
+  }
+
+  private closeRecord(kind: LibraryKind, id: string): void {
+    if (this.isOpen(kind, id)) this.close();
+  }
+
+  private isOpen(kind: LibraryKind, id: string): boolean {
     const opened = this.openedRecord();
-    if (opened?.kind === kind && opened.record.id === id) {
-      this.close();
-    }
+    return opened?.kind === kind && opened.record.id === id;
   }
 
   /**

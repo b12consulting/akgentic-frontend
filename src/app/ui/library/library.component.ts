@@ -1,11 +1,17 @@
 import { AsyncPipe } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  ElementRef,
   inject,
+  Injector,
+  linkedSignal,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -21,8 +27,10 @@ import { EmptyStateComponent } from '../../core/components/primitives/empty-stat
 import { IconButtonComponent } from '../../core/components/primitives/icon-button/icon-button.component';
 import { SearchBoxComponent } from '../../core/components/primitives/search-box/search-box.component';
 import { AuthService } from '../../core/platform/auth/auth.service';
+import { NOTIFICATION_PORT } from '../../core/platform/notification/notification.port';
 import {
   LibraryKind,
+  LibraryRecords,
   MemoryRecord,
   SHARED_OWNER,
   SkillSummary,
@@ -39,21 +47,27 @@ import {
   scopeChoices,
 } from '../../core/services/library/library-filters';
 import { searchMemories, searchSkills } from '../../core/services/library/library-search';
+import { newerShared } from '../../core/services/library/library-shared';
 import {
   LibraryList,
   LibraryService,
   OpenedRecord,
 } from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
+import { LibraryDifferenceComponent } from './library-difference.component';
+import { Failure, failureOf } from './library-failure';
 import { LibraryFilterComponent, LibraryFilterOption } from './library-filter.component';
 import { LibraryFormTarget, LibraryRecordFormComponent } from './library-record-form.component';
 import { LibraryRecordMetaComponent } from './library-record-meta.component';
+import { LibraryVersionsComponent } from './library-versions.component';
 
 /** One record of either kind, as the list draws it. */
 interface LibraryRow {
   readonly record: SkillSummary | MemoryRecord;
   readonly title: string;
   readonly detail: string | null;
+  /** A personal skill whose shared one changed since. */
+  readonly outdated: boolean;
   readonly open: () => void;
 }
 
@@ -81,7 +95,7 @@ function tabState(list: LibraryList<unknown>, groups: readonly unknown[]): Libra
 
 /**
  * The library page: the skills and memories agents load for the user, who can
- * create, edit and delete their own. Only an administrator writes a shared
+ * create, edit, restore and delete their own. Only an administrator writes a shared
  * skill, which hides the controls here and is enforced by the server.
  *
  * The text comes from agents, so it is interpolated, and a skill's
@@ -96,9 +110,11 @@ function tabState(list: LibraryList<unknown>, groups: readonly unknown[]): Libra
     DialogModule,
     EmptyStateComponent,
     IconButtonComponent,
+    LibraryDifferenceComponent,
     LibraryFilterComponent,
     LibraryRecordFormComponent,
     LibraryRecordMetaComponent,
+    LibraryVersionsComponent,
     MarkdownModule,
     SearchBoxComponent,
     TabsModule,
@@ -115,7 +131,11 @@ export class LibraryComponent implements OnInit {
 
   private readonly auth = inject(AuthService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly notifications = inject(NOTIFICATION_PORT);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly page = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly languageChange = toSignal(this.translate.onLangChange);
 
   readonly currentUserId = toSignal(
@@ -137,6 +157,27 @@ export class LibraryComponent implements OnInit {
   readonly grouping = signal<LibraryGrouping>('scope');
   /** What the form is open on, if it is. */
   readonly form = signal<LibraryFormTarget | null>(null);
+  /** Its own signal, so that `view` ignores a new version of the same record. */
+  private readonly openedId = computed(() => this.library.opened()?.record.id);
+  /** What the detail shows of its record. Another record starts at its text. */
+  readonly view = linkedSignal<string | undefined, 'text' | 'versions' | 'difference'>({
+    source: this.openedId,
+    computation: () => 'text',
+  });
+
+  /** The shared skill that changed since the open one, if any. */
+  readonly newerShared = computed(() => {
+    const opened = this.library.opened();
+    return opened?.kind === 'skills'
+      ? newerShared(opened.record, this.library.skills().records)
+      : null;
+  });
+
+  private readonly detailTitle = viewChild<ElementRef<HTMLElement>>('detailTitle');
+  private readonly deletedTitle = viewChild<ElementRef<HTMLElement>>('deletedTitle');
+
+  /** A restore, a final deletion or a return is in flight. */
+  private busy = false;
 
   readonly tabs = computed<readonly LibraryTab[]>(() => [this.skillsTab(), this.memoriesTab()]);
 
@@ -227,30 +268,170 @@ export class LibraryComponent implements OnInit {
   /** A new record is shown, whatever hid it. An edit leaves the view as it was. */
   onSaved(target: LibraryFormTarget): void {
     if (!target.record) {
-      this.query.set('');
-      this.clearFilters();
+      this.showAll();
     }
     this.form.set(null);
   }
 
+  toggleView(view: 'versions' | 'difference'): void {
+    this.view.update((current) => (current === view ? 'text' : view));
+  }
+
+  restoreVersion({ kind, record }: OpenedRecord, version: number): Promise<void> {
+    return this.once(async () => {
+      if (await this.restore(kind, record, version)) {
+        this.view.set('text');
+      }
+      this.recoverFocus('detail');
+    });
+  }
+
+  /** The last version of a deleted memory is its text, marked as deleted. */
+  restoreDeleted(memory: MemoryRecord): Promise<void> {
+    return this.once(async () => {
+      if (await this.restore('memories', memory, memory.version)) {
+        this.showAll();
+      }
+      this.recoverFocus('deleted');
+    });
+  }
+
   confirmDelete({ kind, record }: OpenedRecord): void {
+    this.confirm(
+      record.owner === SHARED_OWNER
+        ? this.translate.instant('library.delete.sharedMessage')
+        : this.translate.instant('library.delete.message'),
+      this.translate.instant('common.delete'),
+      () => {
+        this.library.close();
+        void this.library.remove(kind, record.id);
+        this.recoverFocus('detail');
+      },
+    );
+  }
+
+  confirmDeleteForGood(memory: MemoryRecord): void {
+    this.confirm(
+      this.translate.instant('library.delete.message'),
+      this.translate.instant('common.delete'),
+      () =>
+        void this.once(async () => {
+          await this.library.remove('memories', memory.id);
+          this.recoverFocus('deleted');
+        }),
+    );
+  }
+
+  confirmReturn(record: SkillSummary, shared: SkillSummary): void {
+    this.confirm(
+      this.translate.instant('library.outdated.returnMessage'),
+      this.translate.instant('library.outdated.return'),
+      () => void this.once(() => this.returnToShared(record, shared)),
+    );
+  }
+
+  /**
+   * The shared skill is read before anything is deleted: if it is gone, the
+   * personal version is the only copy left.
+   */
+  private async returnToShared(record: SkillSummary, shared: SkillSummary): Promise<void> {
+    const current = await this.library.reload('skills', shared.id).catch(() => undefined);
+    if (!current) {
+      this.tell({
+        key: current === null ? 'library.outdated.gone' : 'library.outdated.unreadable',
+      });
+      return;
+    }
+    // In one turn, so that the dialog stays. The user may have opened something else.
+    if (
+      (await this.library.remove('skills', record.id)) &&
+      !this.library.opened() &&
+      !this.form()
+    ) {
+      void this.library.openSkill(current);
+      this.recoverFocus('detail');
+    }
+  }
+
+  /** Whether the version is restored. If not, the user is told why. */
+  private async restore<K extends LibraryKind>(
+    kind: K,
+    record: Pick<LibraryRecords[K], 'id' | 'version'>,
+    version: number,
+  ): Promise<boolean> {
+    try {
+      await this.library.restore(kind, record, version);
+      return true;
+    } catch (err) {
+      this.tell(failureOf(err, 'library.restoreFailed'));
+      return false;
+    }
+  }
+
+  private tell(failure: Failure): void {
+    this.notifications.notify({
+      severity: 'error',
+      summary: 'key' in failure ? this.translate.instant(failure.key) : failure.text,
+    });
+  }
+
+  /** Ignores a second click. A button disabled meanwhile would lose the focus. */
+  private async once(action: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await action();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Asks before a final deletion, then gives the focus back to the button used. */
+  private confirm(message: string, acceptLabel: string, accept: () => void): void {
+    if (this.busy) return;
+    const opener = document.activeElement as HTMLElement | null;
     this.confirmation.confirm({
       header: this.translate.instant('library.delete.title'),
       // Written as HTML: never a text of the record.
-      message:
-        record.owner === SHARED_OWNER
-          ? this.translate.instant('library.delete.sharedMessage')
-          : this.translate.instant('library.delete.message'),
-      acceptLabel: this.translate.instant('common.delete'),
+      message,
+      acceptLabel,
       acceptButtonProps: { severity: 'danger' },
       rejectLabel: this.translate.instant('common.cancel'),
       rejectButtonProps: { severity: 'secondary' },
       defaultFocus: 'reject',
       accept: () => {
-        this.library.close();
-        void this.library.remove(kind, record.id);
+        opener?.focus();
+        accept();
       },
+      reject: () => opener?.focus(),
     });
+  }
+
+  /**
+   * When the control in use went away with the focus: to the title of its place,
+   * or to the open tab if that is gone too.
+   */
+  private recoverFocus(from: 'detail' | 'deleted'): void {
+    // The user may have left the page meanwhile.
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        if (document.activeElement !== document.body) return;
+        // A closing dialog is still in the page: only the state tells.
+        const detail = this.library.opened() ? this.detailTitle() : undefined;
+        const title = from === 'detail' ? detail : this.deletedTitle();
+        const tab = this.page.nativeElement.querySelector<HTMLElement>(
+          '.p-tab[data-p-active="true"]',
+        );
+        (title?.nativeElement ?? tab)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private showAll(): void {
+    this.query.set('');
+    this.clearFilters();
   }
 
   /** Read in a `computed`, it follows the language, which the rail can change. */
@@ -283,6 +464,7 @@ export class LibraryComponent implements OnInit {
       record,
       title: record.name,
       detail: record.description,
+      outdated: newerShared(record, list.records) !== null,
       open: () => void this.library.openSkill(record),
     }));
     return {
@@ -301,6 +483,7 @@ export class LibraryComponent implements OnInit {
       record,
       title: record.text,
       detail: record.tag,
+      outdated: false,
       open: () => this.library.openMemory(record),
     }));
     return {

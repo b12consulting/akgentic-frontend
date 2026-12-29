@@ -400,6 +400,27 @@
       "title": "Delete for good?",
       "message": "This is final. All versions are deleted.",
       "sharedMessage": "This is final. All versions are deleted, and all users lose this skill."
+    },
+    "restore": "Restore",
+    "restoreFailed": "The record could not be restored.",
+    "versions": {
+      "title": "Versions",
+      "number": "Version {{ number }}",
+      "error": "The versions could not be loaded."
+    },
+    "deleted": {
+      "title": "Deleted by an agent",
+      "forGood": "Delete for good"
+    },
+    "outdated": {
+      "warning": "The shared skill has changed since your version.",
+      "compare": "Compare",
+      "legend": "Removed lines are yours, added lines are shared.",
+      "error": "The comparison could not be loaded.",
+      "return": "Return to the shared skill",
+      "returnMessage": "This is final. Your version of this skill and all its versions are deleted.",
+      "gone": "The shared skill no longer exists. Your version is kept.",
+      "unreadable": "The shared skill could not be read. Your version is kept."
     }
   },
   "inspector": {

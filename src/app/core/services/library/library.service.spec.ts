@@ -18,6 +18,7 @@ describe('LibraryService', () => {
       'create',
       'update',
       'delete',
+      'restore',
     ]);
     api.listSkills.and.resolveTo([]);
     api.listMemories.and.resolveTo([]);
@@ -27,16 +28,17 @@ describe('LibraryService', () => {
     service = TestBed.inject(LibraryService);
   });
 
-  it('leaves out the memories an agent deleted', async () => {
+  it('keeps the memories an agent deleted apart, the last one first', async () => {
     const kept = makeMemory({ id: 'kept' });
-    api.listMemories.and.resolveTo([
-      kept,
-      makeMemory({ id: 'gone', deleted_at: '2026-12-03T10:00:00Z' }),
-    ]);
+    const first = makeMemory({ id: 'first', deleted_at: '2026-12-03T10:00:00Z' });
+    // Later, and before the other one as text.
+    const last = makeMemory({ id: 'last', deleted_at: '2026-12-03T10:00:00.500000Z' });
+    api.listMemories.and.resolveTo([first, kept, last]);
 
     await service.loadMemories();
 
     expect(service.memories()).toEqual({ status: 'ready', records: [kept] });
+    expect(service.deletedMemories()).toEqual([last, first]);
   });
 
   it('fails one list without touching the other', async () => {
@@ -163,9 +165,13 @@ describe('LibraryService', () => {
     });
 
     it('drops a record that a reload finds deleted or unknown', async () => {
-      api.get.and.resolveTo(makeMemory({ id: 'a', deleted_at: '2026-12-03T10:00:00Z' }));
+      const deleted = makeMemory({ id: 'a', deleted_at: '2026-12-03T10:00:00Z' });
+      api.get.and.resolveTo(deleted);
+      service.openMemory(a);
       expect(await service.reload('memories', 'a')).toBeNull();
       expect(service.memories().records).toEqual([b]);
+      expect(service.deletedMemories()).toEqual([deleted]);
+      expect(service.opened()).toBeNull();
 
       api.get.and.rejectWith(new HttpError('m', 404, {}));
       expect(await service.reload('memories', 'b')).toBeNull();
@@ -175,7 +181,7 @@ describe('LibraryService', () => {
     it('drops a deleted record, and closes it if it was opened again', async () => {
       api.delete.and.resolveTo();
       service.openMemory(b);
-      await service.remove('memories', 'a');
+      expect(await service.remove('memories', 'a')).toBeTrue();
       expect(service.memories().records).toEqual([b]);
       expect(service.opened()).not.toBeNull();
 
@@ -185,12 +191,88 @@ describe('LibraryService', () => {
 
     it('drops a record the server no longer has, and keeps it on another failure', async () => {
       api.delete.and.rejectWith(new HttpError('m', 404, {}));
-      await service.remove('memories', 'a');
+      expect(await service.remove('memories', 'a')).toBeTrue();
       expect(service.memories().records).toEqual([b]);
 
       api.delete.and.rejectWith(new HttpError('m', 500, {}));
-      await service.remove('memories', 'b');
+      expect(await service.remove('memories', 'b')).toBeFalse();
       expect(service.memories().records).toEqual([b]);
+    });
+
+    it('refreshes the open record, and opens none', async () => {
+      const current = makeMemory({ id: 'a', version: 4 });
+      api.get.and.resolveTo(current);
+      await service.reload('memories', 'a');
+      expect(service.opened()).toBeNull();
+
+      service.openMemory(b);
+      await service.reload('memories', 'a');
+      expect(service.opened()).toEqual({ kind: 'memories', record: b });
+
+      service.openMemory(a);
+      await service.reload('memories', 'a');
+      expect(service.opened()).toEqual({ kind: 'memories', record: current });
+    });
+
+    describe('restoring', () => {
+      const deleted = makeMemory({ id: 'a', version: 3, deleted_at: '2026-12-03T10:00:00Z' });
+
+      it('brings a deleted memory back from its own version', async () => {
+        api.listMemories.and.resolveTo([deleted, b]);
+        await service.loadMemories();
+        const restored = makeMemory({ id: 'a', version: 4 });
+        api.restore.and.resolveTo(restored as never);
+        await service.restore('memories', deleted, 3);
+
+        expect(api.restore).toHaveBeenCalledOnceWith('memories', 'a', {
+          version: 3,
+          expected_version: 3,
+        });
+        expect(service.memories().records).toEqual([restored, b]);
+        expect(service.deletedMemories()).toEqual([]);
+      });
+
+      it('shows the restored skill in the detail, with its content', async () => {
+        const skill = makeSkill({ version: 5, content: 'now' });
+        const restored = makeSkill({ version: 6, content: 'before' });
+        api.get.and.resolveTo(skill);
+        api.restore.and.resolveTo(restored as never);
+        await service.openSkill(skill);
+        await service.restore('skills', skill, 2);
+
+        expect(service.opened()).toEqual({
+          kind: 'skills',
+          record: restored,
+          status: 'ready',
+          content: 'before',
+        });
+      });
+
+      it('reads a record that changed again, sends nothing more, and rejects', async () => {
+        const current = makeMemory({ id: 'a', version: 7 });
+        const conflict = new HttpError('m', 409, {});
+        api.restore.and.rejectWith(conflict);
+        api.get.and.resolveTo(current);
+        service.openMemory(a);
+        await expectAsync(service.restore('memories', a, 1)).toBeRejectedWith(conflict);
+
+        expect(service.memories().records).toEqual([current, b]);
+        expect(service.opened()?.record).toBe(current);
+        expect(api.restore).toHaveBeenCalledTimes(1);
+
+        api.get.and.rejectWith(new Error('down'));
+        await expectAsync(service.restore('memories', a, 1)).toBeRejectedWith(conflict);
+        expect(service.opened()?.record).toBe(current);
+      });
+
+      it('drops a record that no longer exists, and rejects', async () => {
+        api.restore.and.rejectWith(new HttpError('m', 404, {}));
+        service.openMemory(a);
+        await expectAsync(service.restore('memories', a, 1)).toBeRejected();
+
+        expect(service.memories().records).toEqual([b]);
+        expect(service.opened()).toBeNull();
+      });
     });
   });
 });

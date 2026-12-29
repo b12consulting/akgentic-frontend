@@ -34,6 +34,7 @@ import {
 } from '../../core/protocol/library.interface';
 import { conditionsInUse } from '../../core/services/library/library-conditions';
 import { LibraryService } from '../../core/services/library/library.service';
+import { Failure, failureOf } from './library-failure';
 
 /** What the form is open on. A `null` record is a creation. */
 export type LibraryFormTarget =
@@ -41,9 +42,6 @@ export type LibraryFormTarget =
   | { readonly kind: 'memories'; readonly record: MemoryRecord | null };
 
 type MetadataLine = FormGroup<{ key: FormControl<string>; value: FormControl<string> }>;
-
-/** Why a request failed: a key of ours, or the server's own text. */
-type Failure = { readonly key: string } | { readonly text: string };
 
 const MAX_TEXT = 300;
 const MAX_CONTENT = 20_000;
@@ -70,28 +68,6 @@ function wholeLine(line: AbstractControl<{ key: string; value: string }>): Valid
 
 function textControl(...validators: ValidatorFn[]): FormControl<string> {
   return new FormControl('', { nonNullable: true, validators });
-}
-
-/** A `422` is a rule of the server's, which only its own text explains. */
-function failureOf(err: unknown, otherwise: string): Failure {
-  if (!(err instanceof HttpError)) return { key: otherwise };
-  switch (err.status) {
-    case 403:
-      return { key: 'library.form.forbidden' };
-    case 404:
-      return { key: 'library.form.gone' };
-    case 409:
-      return { key: 'library.form.conflict' };
-    case 422: {
-      const detail = (err.body as { detail?: unknown } | null | undefined)?.detail;
-      // FastAPI's own validation errors put a list there.
-      return typeof detail === 'string' && detail.trim() !== ''
-        ? { text: detail }
-        : { key: otherwise };
-    }
-    default:
-      return { key: otherwise };
-  }
 }
 
 /**

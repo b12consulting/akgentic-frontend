@@ -144,6 +144,42 @@
   overflow-wrap: anywhere;
 }
 
+// Plain text, not the amber chip, which means a metadata condition.
+.library__outdated {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--akg-font-size-control);
+  font-weight: 500;
+}
+
+.library__deleted {
+  margin-top: 1rem;
+
+  summary {
+    // Not a flex box, which would lose the open and close marker.
+    display: list-item;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--akg-accent-fg);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.library__deleted .library__group-count {
+  margin-left: 8px;
+}
+
+.library__deleted-memory {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--akg-row-padding-y) var(--akg-row-padding-x);
+}
+
 .library__retry {
   display: block;
   margin: 0 auto;
@@ -176,6 +212,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+
+  // `pButton` draws no pressed state.
+  [aria-pressed="true"] {
+    background: var(--akg-status-neutral-bg);
+    color: var(--akg-status-neutral-fg);
+  }
 }
 
 .library__memory-text {

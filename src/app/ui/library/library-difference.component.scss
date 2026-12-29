@@ -1,0 +1,10 @@
+.difference__notice,
+.difference__error {
+  margin: 0 0 8px;
+  font-size: var(--akg-font-size-control);
+  color: var(--akg-text-muted);
+}
+
+.difference__error {
+  color: var(--akg-danger-fg);
+}

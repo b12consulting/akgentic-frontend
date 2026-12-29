@@ -80,18 +80,20 @@ describe('LibraryApiService', () => {
     });
   });
 
-  it('lists the versions of a record', async () => {
+  it('lists the versions of a record silently', async () => {
     await api.listVersions('skills', 's-1');
     expect(fetchSpy).toHaveBeenCalledOnceWith({
       url: 'http://api/library/skills/s-1/versions',
+      silent: true,
     });
   });
 
-  it('restores a version', async () => {
+  it('restores a version silently, with the version it was read at', async () => {
     await api.restore('memories', 'm-1', { version: 2, expected_version: 5 });
     expect(fetchSpy).toHaveBeenCalledOnceWith({
       url: 'http://api/library/memories/m-1/restore',
       options: json('POST', { version: 2, expected_version: 5 }),
+      silent: true,
     });
   });
 

@@ -400,6 +400,27 @@
       "title": "Supprimer définitivement ?",
       "message": "C'est définitif. Toutes les versions sont supprimées.",
       "sharedMessage": "C'est définitif. Toutes les versions sont supprimées, et tous les utilisateurs perdent cette compétence."
+    },
+    "restore": "Restaurer",
+    "restoreFailed": "L'élément n'a pas pu être restauré.",
+    "versions": {
+      "title": "Versions",
+      "number": "Version {{ number }}",
+      "error": "Les versions n'ont pas pu être chargées."
+    },
+    "deleted": {
+      "title": "Supprimées par un agent",
+      "forGood": "Supprimer définitivement"
+    },
+    "outdated": {
+      "warning": "La compétence partagée a changé depuis votre version.",
+      "compare": "Comparer",
+      "legend": "Les lignes retirées sont les vôtres, les lignes ajoutées sont partagées.",
+      "error": "La comparaison n'a pas pu être chargée.",
+      "return": "Revenir à la compétence partagée",
+      "returnMessage": "C'est définitif. Votre version de cette compétence et toutes ses versions sont supprimées.",
+      "gone": "La compétence partagée n'existe plus. Votre version est conservée.",
+      "unreadable": "La compétence partagée n'a pas pu être lue. Votre version est conservée."
     }
   },
   "inspector": {

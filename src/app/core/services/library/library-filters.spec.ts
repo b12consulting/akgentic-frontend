@@ -167,12 +167,17 @@ describe('library filters', () => {
     const drawn = (...args: Parameters<typeof groupRecords<MemoryRecord>>): [string, string[]][] =>
       groupRecords(...args).map((group) => [group.label, ids(group.records)]);
 
+    const updated = (record: MemoryRecord, updated_at: string): MemoryRecord => ({
+      ...record,
+      updated_at,
+    });
+
     it('groups by scope, sorted, with the records without any last', () => {
       expect(drawn([at('w', 'web'), ...records, at('b', 'billing')], 'scope')).toEqual([
         ['billing', ['b']],
-        ['support', ['support', 'case', 'contoso']],
+        ['support', ['case', 'contoso', 'support']],
         ['web', ['w']],
-        ['', ['everywhere', 'acme', 'reversed']],
+        ['', ['reversed', 'acme', 'everywhere']],
       ]);
     });
 
@@ -182,8 +187,40 @@ describe('library filters', () => {
         ['customer: acme', ['acme']],
         ['customer: acme › case: 42', ['case']],
         ['customer: contoso', ['contoso']],
-        ['', ['everywhere', 'support']],
+        ['', ['support', 'everywhere']],
       ]);
+    });
+
+    it('puts the same conditions together, the most recently updated first', () => {
+      const mixed = [
+        updated(at('none', 'support'), '2026-12-09T10:00:00Z'),
+        updated(at('42 old', 'support', CASE_42), '2026-12-01T10:00:00Z'),
+        updated(at('9', 'support', ['case', '9']), '2026-12-02T10:00:00Z'),
+        // Later than the next one, and before it as text.
+        updated(at('42 new', 'support', CASE_42), '2026-12-05T10:00:00.500000Z'),
+        updated(at('42', 'support', CASE_42), '2026-12-05T10:00:00Z'),
+      ];
+      const before = [...mixed];
+      expect(drawn(mixed, 'scope')).toEqual([['support', ['9', '42 new', '42', '42 old', 'none']]]);
+      expect(mixed).toEqual(before);
+    });
+
+    it('orders a metadata group by scope, then by date', () => {
+      const mixed = [
+        updated(at('none', '', ACME), '2026-12-09T10:00:00Z'),
+        updated(at('web', 'web', ACME), '2026-12-08T10:00:00Z'),
+        updated(at('old', 'support', ACME), '2026-12-01T10:00:00Z'),
+        updated(at('new', 'support', ACME), '2026-12-02T10:00:00Z'),
+      ];
+      expect(drawn(mixed, 'metadata')).toEqual([['customer: acme', ['new', 'old', 'web', 'none']]]);
+    });
+
+    it('puts the most recently updated record first without grouping', () => {
+      const mixed = [
+        updated(at('old', 'a'), '2026-12-01T10:00:00Z'),
+        updated(at('new', 'b'), '2026-12-02T10:00:00Z'),
+      ];
+      expect(drawn(mixed, 'none')).toEqual([['', ['new', 'old']]]);
     });
 
     it('puts case 9 before case 42', () => {

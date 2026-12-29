@@ -16,9 +16,8 @@ import { FetchService } from './fetch.service';
 /**
  * The calls of the `/library` API, one method each.
  *
- * The list and detail reads, `create` and `update` are `silent`: their callers
- * show the failure in the page, or expect a 404 from a server that has no
- * library.
+ * Every read, `create`, `update` and `restore` are `silent`: their callers tell
+ * the user about a failure, or expect a 404 from a server that has no library.
  */
 @Injectable({ providedIn: 'root' })
 export class LibraryApiService {
@@ -70,14 +69,15 @@ export class LibraryApiService {
     });
   }
 
-  /** The versions of a record, newest first. */
+  /** The versions before the current one, newest first. */
   async listVersions<K extends LibraryKind>(
     kind: K,
     id: string,
   ): Promise<LibraryRecords[K][]> {
-    return this.fetchService.fetch({ url: `${this.url(kind, id)}/versions` });
+    return this.fetchService.fetch({ url: `${this.url(kind, id)}/versions`, silent: true });
   }
 
+  /** Also brings back a memory an agent deleted, from its current version. */
   async restore<K extends LibraryKind>(
     kind: K,
     id: string,
@@ -86,6 +86,7 @@ export class LibraryApiService {
     return this.fetchService.fetch({
       url: `${this.url(kind, id)}/restore`,
       options: this.json('POST', restore),
+      silent: true,
     });
   }
 

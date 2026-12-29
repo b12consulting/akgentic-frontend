@@ -140,6 +140,12 @@
                           @if (row.detail) {
                             <span class="library__row-detail">{{ row.detail }}</span>
                           }
+                          @if (row.outdated) {
+                            <span class="library__outdated" data-test="outdated">
+                              <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                              {{ "library.outdated.warning" | translate }}
+                            </span>
+                          }
                           <app-library-record-meta
                             [record]="row.record"
                             [currentUserId]="currentUserId()"
@@ -150,6 +156,52 @@
                   </ul>
                 }
               }
+            }
+            @if (tab.kind === "memories" && library.deletedMemories().length) {
+              <details class="library__deleted">
+                <summary #deletedTitle class="library__group">
+                  <span>{{ "library.deleted.title" | translate }}</span>
+                  <span class="library__group-count">{{ library.deletedMemories().length }}</span>
+                </summary>
+                <ul class="library__list">
+                  @for (memory of library.deletedMemories(); track memory.id) {
+                    <li class="library__deleted-memory">
+                      <p class="library__memory-text" [id]="'library-deleted-' + memory.id">{{
+                        memory.text
+                      }}</p>
+                      @if (memory.tag) {
+                        <p class="library__row-detail">{{ memory.tag }}</p>
+                      }
+                      <app-library-record-meta
+                        [record]="memory"
+                        [currentUserId]="currentUserId()"
+                      />
+                      <div class="library__detail-actions">
+                        <button
+                          pButton
+                          type="button"
+                          size="small"
+                          [label]="'library.restore' | translate"
+                          [attr.aria-describedby]="'library-deleted-' + memory.id"
+                          (click)="restoreDeleted(memory)"
+                          data-test="restore-deleted"
+                        ></button>
+                        <button
+                          pButton
+                          type="button"
+                          size="small"
+                          severity="danger"
+                          [outlined]="true"
+                          [label]="'library.deleted.forGood' | translate"
+                          [attr.aria-describedby]="'library-deleted-' + memory.id"
+                          (click)="confirmDeleteForGood(memory)"
+                          data-test="delete-for-good"
+                        ></button>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </details>
             }
           }
         </p-tabpanel>
@@ -169,7 +221,8 @@
 >
   <!-- The id is the one the dialog's `aria-labelledby` names. -->
   <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <span class="p-dialog-title" [id]="titleId">
+    <!-- Takes the focus when the control in use goes away. -->
+    <span #detailTitle class="p-dialog-title" tabindex="-1" [id]="titleId">
       @if (opened) {
         @if (opened.kind === "skills") {
           {{ opened.record.name }}
@@ -196,6 +249,19 @@
               data-test="edit"
             ></button>
           }
+          @if (opened.record.version > 1) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [label]="'library.versions.title' | translate"
+              [attr.aria-pressed]="view() === 'versions'"
+              (click)="toggleView('versions')"
+              data-test="versions"
+            ></button>
+          }
           <button
             pButton
             type="button"
@@ -208,7 +274,59 @@
           ></button>
         </div>
       }
-      @if (opened.kind === "memories") {
+      @let shared = newerShared();
+      @if (opened.kind === "skills" && shared) {
+        <p class="library__outdated" data-test="outdated-detail">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          {{ "library.outdated.warning" | translate }}
+        </p>
+        <div class="library__detail-actions">
+          @if (opened.status === "ready") {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [label]="'library.outdated.compare' | translate"
+              [attr.aria-pressed]="view() === 'difference'"
+              (click)="toggleView('difference')"
+              data-test="compare"
+            ></button>
+          }
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="danger"
+            [outlined]="true"
+            [label]="'library.outdated.return' | translate"
+            (click)="confirmReturn(opened.record, shared)"
+            data-test="return"
+          ></button>
+        </div>
+      }
+      @if (view() === "versions") {
+        <app-library-versions
+          [opened]="opened"
+          [currentUserId]="currentUserId()"
+          (restored)="restoreVersion(opened, $event)"
+        />
+      } @else if (view() === "difference" && opened.kind === "skills" && shared) {
+        <!-- Monaco's wrapper stays out of the initial bundle. -->
+        @defer (on immediate) {
+          <app-library-difference
+            [mine]="{ description: opened.record.description, content: opened.content }"
+            [sharedId]="shared.id"
+          />
+        } @loading {
+          <p class="library__notice" role="status">{{ "library.loading" | translate }}</p>
+        } @error {
+          <p class="library__detail-error" role="alert">
+            {{ "library.outdated.error" | translate }}
+          </p>
+        }
+      } @else if (opened.kind === "memories") {
         <p class="library__memory-text">{{ opened.record.text }}</p>
         @if (opened.record.tag) {
           <p class="library__row-detail">{{ opened.record.tag }}</p>

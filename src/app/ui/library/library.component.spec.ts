@@ -1,4 +1,10 @@
+import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  NuMonacoEditorDiffComponent,
+  NuMonacoEditorDiffModel,
+  NuMonacoEditorEvent,
+} from '@ng-util/monaco-editor';
 import { TranslateService } from '@ngx-translate/core';
 import { provideMarkdown } from 'ngx-markdown';
 import { BehaviorSubject } from 'rxjs';
@@ -9,10 +15,27 @@ import { providePrimeNGTesting } from '../../../testing/primeng-testing';
 import { AuthService } from '../../core/platform/auth/auth.service';
 import { HttpError } from '../../core/platform/http/fetch.service';
 import { LibraryApiService } from '../../core/platform/http/library-api.service';
-import { LibraryScope, SHARED_OWNER, SkillRecord } from '../../core/protocol/library.interface';
+import { NOTIFICATION_PORT } from '../../core/platform/notification/notification.port';
+import {
+  LibraryScope,
+  MemoryRecord,
+  SHARED_OWNER,
+  SkillRecord,
+} from '../../core/protocol/library.interface';
 import { LibraryService } from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
+import { LibraryDifferenceComponent } from './library-difference.component';
 import { LibraryComponent } from './library.component';
+
+/** The real one loads Monaco from its CDN, and outlives the spec. */
+@Component({ selector: 'nu-monaco-diff-editor', template: '' })
+class StubDiffEditorComponent {
+  readonly height = input<string>();
+  readonly old = input<NuMonacoEditorDiffModel>();
+  readonly new = input<NuMonacoEditorDiffModel>();
+  readonly options = input<unknown>();
+  readonly event = output<NuMonacoEditorEvent>();
+}
 
 /** The real template and state, over a stubbed API. */
 describe('LibraryComponent', () => {
@@ -20,6 +43,7 @@ describe('LibraryComponent', () => {
   let api: jasmine.SpyObj<LibraryApiService>;
   let isRailCollapsed$: BehaviorSubject<boolean>;
   let toggleRail: jasmine.Spy;
+  let notify: jasmine.Spy;
   let currentUser$: BehaviorSubject<{ user_id: string; roles?: string[] }>;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -102,12 +126,18 @@ describe('LibraryComponent', () => {
     await settle();
   }
 
+  /** With the focus, as a person's click gives it. */
+  async function use(element: HTMLElement): Promise<void> {
+    element.focus();
+    await click(element);
+  }
+
   async function click(element: HTMLElement): Promise<void> {
     element.click();
     await settle();
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     api = jasmine.createSpyObj<LibraryApiService>('LibraryApiService', [
       'listSkills',
       'listMemories',
@@ -115,12 +145,15 @@ describe('LibraryComponent', () => {
       'create',
       'update',
       'delete',
+      'listVersions',
+      'restore',
     ]);
     api.listSkills.and.resolveTo([makeSkill()]);
     api.listMemories.and.resolveTo([makeMemory({ tag: 'style' })]);
     isRailCollapsed$ = new BehaviorSubject(false);
     currentUser$ = new BehaviorSubject({ user_id: 'u-1' });
     toggleRail = jasmine.createSpy('toggleRail');
+    notify = jasmine.createSpy('notify');
 
     TestBed.configureTestingModule({
       imports: [LibraryComponent],
@@ -132,8 +165,15 @@ describe('LibraryComponent', () => {
         { provide: LibraryApiService, useValue: api },
         { provide: AuthService, useValue: { currentUser$ } },
         { provide: ViewService, useValue: { isRailCollapsed$, toggleRail } },
+        { provide: NOTIFICATION_PORT, useValue: { notify } },
       ],
     });
+    TestBed.overrideComponent(LibraryDifferenceComponent, {
+      remove: { imports: [NuMonacoEditorDiffComponent] },
+      add: { imports: [StubDiffEditorComponent] },
+    });
+    // The template has a `@defer` block.
+    await TestBed.compileComponents();
   });
 
   it('shows the skills first, then the memories in their own tab', async () => {
@@ -151,7 +191,7 @@ describe('LibraryComponent', () => {
     expect(rows()[0].textContent).toContain('library.everywhere');
   });
 
-  it('does not list a memory an agent deleted', async () => {
+  it('does not list a memory an agent deleted with the others', async () => {
     api.listMemories.and.resolveTo([
       makeMemory({ id: 'gone', deleted_at: '2026-12-03T10:00:00Z' }),
     ]);
@@ -348,14 +388,32 @@ describe('LibraryComponent', () => {
       expect(control('share')).toBeNull();
     });
 
-    it('offers Edit and Delete on a personal record, and nothing else', async () => {
+    it('offers Edit, Delete and, from version 2, Versions on a personal record', async () => {
+      const names = (): (string | undefined)[] =>
+        Array.from(detail()!.querySelectorAll('button'), (button) => button.dataset['test']);
+      api.listMemories.and.resolveTo([
+        makeMemory({ id: 'm1', updated_at: '2026-12-05T10:00:00Z' }),
+        makeMemory({ id: 'm2', version: 2 }),
+      ]);
       await render();
       await openTab(1);
       await click(rows()[0]);
-      const names = Array.from(detail()!.querySelectorAll('button')).map(
-        (button) => button.dataset['test'],
-      );
-      expect(names).toEqual(['edit', 'delete']);
+      expect(names()).toEqual(['edit', 'delete']);
+      await click(rows()[1]);
+      expect(names()).toEqual(['edit', 'versions', 'delete']);
+    });
+
+    it('offers the versions of a shared skill to an administrator only', async () => {
+      const shared = makeSkill({ owner: SHARED_OWNER, version: 3 });
+      api.listSkills.and.resolveTo([shared]);
+      api.get.and.resolveTo(shared);
+      await render();
+      await click(rows()[0]);
+      expect(control('versions')).toBeNull();
+
+      currentUser$.next({ user_id: 'u-1', roles: ['admin'] });
+      await settle();
+      expect(control('versions')).not.toBeNull();
     });
 
     it('offers Edit on a skill only once its content is there', async () => {
@@ -406,7 +464,7 @@ describe('LibraryComponent', () => {
       await render();
       expect(groups()).toEqual([
         ['billing', '1', 'Refund case'],
-        ['support', '2', 'Refund', 'Refund acme'],
+        ['support', '2', 'Refund acme', 'Refund'],
         ['library.filter.noScope', '1', 'Notes'],
       ]);
 
@@ -414,7 +472,7 @@ describe('LibraryComponent', () => {
       expect(groups()).toEqual([
         ['customer: acme', '1', 'Refund acme'],
         ['customer: acme › case: 42', '1', 'Refund case'],
-        ['library.filter.noMetadata', '2', 'Notes', 'Refund'],
+        ['library.filter.noMetadata', '2', 'Refund', 'Notes'],
       ]);
 
       await choose('grouping', 'library.filter.noGroup');
@@ -584,7 +642,7 @@ describe('LibraryComponent', () => {
     });
   });
 
-  it('shows a created record first, and clears what would hide it', async () => {
+  it('shows a created record first among its conditions, and clears what would hide it', async () => {
     api.listMemories.and.resolveTo([
       makeMemory(),
       makeMemory({
@@ -593,7 +651,9 @@ describe('LibraryComponent', () => {
         scope: { scope_id: 'support', metadata: [] },
       }),
     ]);
-    api.create.and.resolveTo(makeMemory({ id: 'new', text: 'Created' }) as never);
+    api.create.and.resolveTo(
+      makeMemory({ id: 'new', text: 'Created', updated_at: '2026-12-05T10:00:00Z' }) as never,
+    );
     await render();
     await openTab(1);
     await search('short');
@@ -608,7 +668,7 @@ describe('LibraryComponent', () => {
 
     expect(field('text')).toBeNull();
     expect(groups()).toEqual([
-      ['library.filter.noMetadata', '3', 'Created', 'Prefers short answers', 'Short too'],
+      ['library.filter.noMetadata', '3', 'Short too', 'Created', 'Prefers short answers'],
     ]);
     expect(chosen('scope')).toBe('library.filter.all');
     expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('');
@@ -700,6 +760,487 @@ describe('LibraryComponent', () => {
       await click(control('delete'));
 
       expect(confirmDialog()!.textContent).toContain('library.delete.sharedMessage');
+    });
+  });
+
+  const told = (): { severity: string; summary: string }[] =>
+    notify.calls.allArgs().map(([request]) => request);
+  const refused = (key: string): { severity: string; summary: string }[] => [
+    { severity: 'error', summary: key },
+  ];
+  const title = (): HTMLElement => document.querySelector<HTMLElement>('.p-dialog-title')!;
+  const tab = (): HTMLElement => host().querySelector<HTMLElement>('[data-p-active="true"]')!;
+
+  describe('versions', () => {
+    const versions = (): HTMLDetailsElement[] =>
+      Array.from(document.querySelectorAll<HTMLDetailsElement>('[data-test="version"]'));
+    const restoreButton = (index: number): HTMLButtonElement =>
+      versions()[index].querySelector('button')!;
+    const CURRENT = makeSkill({ version: 4, content: 'text of 4' });
+
+    beforeEach(() => {
+      api.listSkills.and.resolveTo([CURRENT]);
+      api.get.and.resolveTo(CURRENT);
+      api.listVersions.and.resolveTo([
+        makeSkill({
+          version: 3,
+          name: 'Third',
+          description: 'As it was',
+          content: '<b>3</b>',
+          author: { user_id: 'u-1', team_id: 't', agent: '@Writer' },
+        }),
+        makeSkill({ version: 1, content: 'text of 1' }),
+      ] as never);
+      setTestTranslations({ library: { versions: { number: '<<{{ number }}>>' } } });
+    });
+
+    async function openVersions(): Promise<void> {
+      await render();
+      await click(rows()[0]);
+      await click(control('versions'));
+    }
+
+    async function restore(index = 0): Promise<void> {
+      versions()[index].open = true;
+      await use(restoreButton(index));
+    }
+
+    it('replaces the text with the earlier versions, and brings it back', async () => {
+      await openVersions();
+      expect(api.listVersions).toHaveBeenCalledOnceWith('skills', 'skill-1');
+      expect(versions().map((el) => el.querySelector('summary > span')!.textContent!.trim())).toEqual(
+        ['<<3>>', '<<1>>'],
+      );
+      expect(versions()[0].querySelector('summary')!.textContent).toContain('@Writer');
+      expect(detail()!.querySelector('markdown')).toBeNull();
+      expect(control('versions').getAttribute('aria-pressed')).toBe('true');
+
+      await click(control('versions'));
+      expect(versions()).toEqual([]);
+      expect(detail()!.querySelector('markdown')).not.toBeNull();
+      expect(control('versions').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('shows as text all that comes back, after its button', async () => {
+      await openVersions();
+      const [version] = versions();
+      for (const text of ['Third', 'As it was', '<b>3</b>']) {
+        expect(version.textContent).toContain(text);
+      }
+      expect(version.querySelector('b')).toBeNull();
+      expect(restoreButton(0).compareDocumentPosition(version.querySelector('p')!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('shows the text and the tag of a memory, and leaves out a deletion', async () => {
+      api.listMemories.and.resolveTo([makeMemory({ version: 4 })]);
+      api.listVersions.and.resolveTo([
+        makeMemory({ version: 3, deleted_at: '2026-12-03T10:00:00Z' }),
+        makeMemory({ version: 2, text: 'Before', tag: 'old tag' }),
+      ] as never);
+      await render();
+      await openTab(1);
+      await click(rows()[0]);
+      await click(control('versions'));
+
+      expect(versions().length).toBe(1);
+      expect(versions()[0].textContent).toContain('Before');
+      expect(versions()[0].textContent).toContain('old tag');
+    });
+
+    it('says in their place that they are loading, or could not be read', async () => {
+      let fail!: (err: Error) => void;
+      api.listVersions.and.returnValue(new Promise((_, reject) => (fail = reject)));
+      await openVersions();
+      expect(detail()!.querySelector('[role="status"]')!.textContent!.trim()).toBe(
+        'library.loading',
+      );
+
+      fail(new Error('down'));
+      await settle();
+      expect(detail()!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
+        'library.versions.error',
+      );
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('restores a version at once, and shows it with the view unchanged', async () => {
+      api.restore.and.resolveTo(
+        makeSkill({ version: 5, name: 'Reporting again', content: 'text of 1' }) as never,
+      );
+      await render();
+      await search('report');
+      await choose('owner', 'library.personal');
+      await choose('grouping', 'library.filter.metadata');
+      await click(rows()[0]);
+      await click(control('versions'));
+      await restore(1);
+
+      expect(api.restore).toHaveBeenCalledOnceWith('skills', 'skill-1', {
+        version: 1,
+        expected_version: 4,
+      });
+      expect(confirmDialog()).toBeNull();
+      expect(versions()).toEqual([]);
+      expect(detail()!.querySelector('markdown')!.textContent).toContain('text of 1');
+      expect(document.activeElement).toBe(title());
+      expect(title().textContent!.trim()).toBe('Reporting again');
+      expect(titles()).toEqual(['Reporting again']);
+      expect(chosen('owner')).toBe('library.personal');
+      expect(chosen('grouping')).toBe('library.filter.metadata');
+      expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('report');
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('sends one restore for two clicks', async () => {
+      let answer!: (skill: SkillRecord) => void;
+      api.restore.and.returnValue(new Promise<never>((resolve) => (answer = resolve as never)));
+      await openVersions();
+      await restore();
+      await restore(1);
+      expect(api.restore).toHaveBeenCalledTimes(1);
+      // A disabled button would have lost it.
+      expect(document.activeElement).toBe(restoreButton(1));
+
+      answer(makeSkill({ version: 5 }));
+      await settle();
+      expect(versions()).toEqual([]);
+    });
+
+    it('reads everything again on a 409, and sends nothing until the next click', async () => {
+      api.restore.and.rejectWith(new HttpError('m', 409, {}));
+      await openVersions();
+      api.get.and.resolveTo(makeSkill({ version: 6, name: 'Changed' }));
+      let answer!: (versions: SkillRecord[]) => void;
+      api.listVersions.and.returnValue(new Promise<never>((resolve) => (answer = resolve as never)));
+      await restore();
+
+      expect(told()).toEqual(refused('library.form.conflict'));
+      expect(api.restore).toHaveBeenCalledTimes(1);
+      expect(title().textContent!.trim()).toBe('Changed');
+      // The old list stays meanwhile, with the focus.
+      expect(versions().length).toBe(2);
+      expect(document.activeElement).toBe(restoreButton(0));
+
+      answer([makeSkill({ version: 5 }), makeSkill({ version: 3 }), makeSkill({ version: 1 })]);
+      await settle();
+      expect(versions().length).toBe(3);
+      await restore();
+      expect(api.restore.calls.mostRecent().args[2]).toEqual({ version: 5, expected_version: 6 });
+    });
+
+    it('takes a record that no longer exists out, and closes the detail', async () => {
+      api.restore.and.rejectWith(new HttpError('m', 404, {}));
+      await openVersions();
+      await restore();
+
+      expect(told()).toEqual(refused('library.form.gone'));
+      expect(detail()).toBeNull();
+      expect(rows()).toEqual([]);
+      expect(document.activeElement).toBe(tab());
+    });
+
+    const others: [string, unknown, string][] = [
+      ['a 422', new HttpError('m', 422, { detail: 'Name <b>taken</b>' }), 'Name <b>taken</b>'],
+      ['a 403', new HttpError('m', 403, {}), 'library.form.forbidden'],
+      ['a 500', new HttpError('m', 500, {}), 'library.restoreFailed'],
+      ['no answer', new Error('down'), 'library.restoreFailed'],
+    ];
+    for (const [name, err, reason] of others) {
+      it(`changes nothing on ${name}, and says why`, async () => {
+        api.restore.and.rejectWith(err);
+        await openVersions();
+        await restore();
+
+        expect(told()).toEqual(refused(reason));
+        expect(versions().length).toBe(2);
+        expect(titles()).toEqual(['Reporting']);
+        expect(api.listVersions).toHaveBeenCalledTimes(1);
+      });
+    }
+  });
+
+  describe('memories an agent deleted', () => {
+    const DELETED = makeMemory({
+      id: 'gone',
+      text: 'Gone',
+      tag: 'lost',
+      version: 3,
+      scope: { scope_id: 'billing', metadata: [] },
+      author: { user_id: 'u-1', team_id: 't', agent: '@Writer' },
+      deleted_at: '2026-12-03T10:00:00Z',
+    });
+    const LAST = { ...DELETED, id: 'last', text: 'Gone last', deleted_at: '2026-12-04T10:00:00Z' };
+
+    const section = (): HTMLDetailsElement | null => host().querySelector('.library__deleted');
+    const deletedTexts = (): string[] =>
+      Array.from(section()!.querySelectorAll('.library__memory-text'), (el) => el.textContent!);
+    const action = (name: string, index = 0): HTMLElement =>
+      section()!.querySelectorAll<HTMLElement>(`[data-test="${name}"]`)[index];
+
+    async function open(memories: MemoryRecord[]): Promise<void> {
+      api.listMemories.and.resolveTo(memories);
+      await render();
+      await openTab(1);
+    }
+
+    /** Its controls take no focus while it is closed. */
+    function unfold(): void {
+      section()!.open = true;
+    }
+
+    it('ends the tab with them, closed, whatever the list shows', async () => {
+      await open([makeMemory(), DELETED, LAST]);
+      expect(section()!.open).toBeFalse();
+      expect(section()!.querySelector('summary')!.textContent).toMatch(
+        /library\.deleted\.title\s*2/,
+      );
+      expect(deletedTexts()).toEqual(['Gone last', 'Gone']);
+      for (const text of ['lost', 'billing', '@Writer']) {
+        expect(section()!.querySelector('li')!.textContent).toContain(text);
+      }
+
+      await search('zzz');
+      expect(emptyTitle()).toBe('library.noMatch');
+      expect(deletedTexts().length).toBe(2);
+      await openTab(0);
+      expect(section()).toBeNull();
+    });
+
+    it('is there in an empty tab, and absent when there are none', async () => {
+      await open([DELETED]);
+      expect(emptyTitle()).toBe('library.emptyMemories');
+      expect(section()).not.toBeNull();
+
+      fixture.destroy();
+      await open([makeMemory()]);
+      expect(section()).toBeNull();
+    });
+
+    it('counts them in no choice and no group', async () => {
+      await open([makeMemory(), DELETED]);
+      expect(groups()[0]).toEqual(['library.filter.noScope', '1', 'Prefers short answers']);
+      await click(filter('scope'));
+      expect(optionTexts('scope')).toEqual([
+        ['library.filter.all', '1'],
+        ['library.filter.noScope', '1'],
+      ]);
+    });
+
+    it('restores one into the list, and clears what would hide it', async () => {
+      api.restore.and.resolveTo({ ...DELETED, version: 4, deleted_at: null } as never);
+      await open([makeMemory(), DELETED, LAST]);
+      await choose('grouping', 'library.filter.noGroup');
+      await choose('scope', 'library.filter.noScope');
+      await search('short');
+      unfold();
+      await use(action('restore-deleted', 1));
+      await settle();
+
+      expect(api.restore).toHaveBeenCalledOnceWith('memories', 'gone', {
+        version: 3,
+        expected_version: 3,
+      });
+      expect(titles().sort()).toEqual(['Gone', 'Prefers short answers']);
+      expect(deletedTexts()).toEqual(['Gone last']);
+      expect(chosen('scope')).toBe('library.filter.all');
+      expect(chosen('grouping')).toBe('library.filter.noGroup');
+      expect(document.activeElement).toBe(section()!.querySelector('summary'));
+    });
+
+    it('moves the focus to the tab when the section goes away', async () => {
+      api.restore.and.resolveTo({ ...DELETED, deleted_at: null } as never);
+      await open([DELETED]);
+      unfold();
+      await use(action('restore-deleted'));
+
+      expect(section()).toBeNull();
+      expect(document.activeElement).toBe(tab());
+    });
+
+    it('keeps it, the search and the filters when it cannot be restored', async () => {
+      api.restore.and.rejectWith(new HttpError('m', 422, { detail: 'It exists again.' }));
+      await open([makeMemory(), DELETED]);
+      await search('short');
+      unfold();
+      await use(action('restore-deleted'));
+
+      expect(told()).toEqual(refused('It exists again.'));
+      expect(deletedTexts()).toEqual(['Gone']);
+      expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('short');
+      expect(document.activeElement).toBe(action('restore-deleted'));
+    });
+
+    it('sends one restore for two clicks', async () => {
+      api.restore.and.returnValue(new Promise(() => undefined));
+      await open([DELETED]);
+      await click(action('restore-deleted'));
+      await click(action('restore-deleted'));
+      expect(api.restore).toHaveBeenCalledTimes(1);
+    });
+
+    it('deletes one for good after a confirmation, once the server has answered', async () => {
+      let answer!: () => void;
+      api.delete.and.returnValue(new Promise((resolve) => (answer = resolve)));
+      await open([DELETED, LAST]);
+      unfold();
+      await use(action('delete-for-good'));
+      expect(confirmDialog()!.textContent).toContain('library.delete.message');
+      await use(confirmButton('reject'));
+      expect(api.delete).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(action('delete-for-good'));
+
+      await use(action('delete-for-good'));
+      await use(confirmButton('accept'));
+      expect(api.delete).toHaveBeenCalledOnceWith('memories', 'last');
+      expect(deletedTexts().length).toBe(2);
+
+      answer();
+      await settle();
+      expect(deletedTexts()).toEqual(['Gone']);
+      expect(document.activeElement).toBe(section()!.querySelector('summary'));
+    });
+  });
+
+  describe('a shared skill that changed', () => {
+    const SHARED = makeSkill({
+      id: 'all',
+      owner: SHARED_OWNER,
+      version: 3,
+      content: 'shared text',
+      updated_at: '2026-12-01T10:00:00Z',
+    });
+    const MINE = makeSkill({ id: 'mine', based_on: 2, content: 'my text' });
+
+    let shared: () => Promise<SkillRecord>;
+    const editor = (): HTMLElement | null =>
+      detail()!.querySelector<HTMLElement>('nu-monaco-diff-editor');
+
+    beforeEach(() => {
+      shared = () => Promise.resolve(SHARED);
+      api.listSkills.and.resolveTo([MINE, SHARED]);
+      api.get.and.callFake(((_kind: string, id: string) =>
+        id === 'all' ? shared() : Promise.resolve(MINE)) as never);
+      api.delete.and.resolveTo();
+    });
+
+    async function openMine(): Promise<void> {
+      await render();
+      await click(rows()[0]);
+    }
+
+    async function confirmReturn(): Promise<void> {
+      await use(control('return'));
+      await use(confirmButton('accept'));
+    }
+
+    /** The deferred block and the shared skill arrive after the click. */
+    async function compare(): Promise<void> {
+      await click(control('compare'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settle();
+    }
+
+    it('warns on the row and in the detail of the personal version only', async () => {
+      await openMine();
+      const warned = rows().map((row) => row.querySelector('[data-test="outdated"]'));
+      expect(warned[0]!.textContent!.trim()).toBe('library.outdated.warning');
+      expect(warned[0]!.querySelector('.pi')).not.toBeNull();
+      expect(warned[1]).toBeNull();
+      const warning = control('outdated-detail');
+      expect(warning.textContent!.trim()).toBe('library.outdated.warning');
+      expect(warning.querySelector('.pi')).not.toBeNull();
+    });
+
+    it('does not warn without a shared version it is based on', async () => {
+      api.listSkills.and.resolveTo([{ ...MINE, based_on: null }, SHARED]);
+      api.get.and.resolveTo({ ...MINE, based_on: null });
+      await openMine();
+      expect(host().querySelector('[data-test="outdated"]')).toBeNull();
+      expect(control('outdated-detail')).toBeNull();
+      expect(control('return')).toBeNull();
+    });
+
+    it('still warns when a filter hides the shared skill', async () => {
+      await render();
+      await choose('owner', 'library.personal');
+      expect(rows().length).toBe(1);
+      expect(rows()[0].querySelector('[data-test="outdated"]')).not.toBeNull();
+    });
+
+    it('replaces the text with the difference, and brings it back', async () => {
+      await openMine();
+      await compare();
+      expect(editor()).not.toBeNull();
+      expect(detail()!.querySelector('markdown')).toBeNull();
+      expect(control('compare').getAttribute('aria-pressed')).toBe('true');
+
+      await click(control('compare'));
+      expect(editor()).toBeNull();
+      expect(detail()!.querySelector('markdown')).not.toBeNull();
+    });
+
+    it('still returns to the shared skill when the comparison failed', async () => {
+      shared = () => Promise.reject(new Error('down'));
+      await openMine();
+      await compare();
+      expect(detail()!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
+        'library.outdated.error',
+      );
+
+      shared = () => Promise.resolve(SHARED);
+      await confirmReturn();
+      expect(api.delete).toHaveBeenCalledOnceWith('skills', 'mine');
+    });
+
+    it('asks, deletes the personal version and shows the shared skill', async () => {
+      await openMine();
+      await use(control('return'));
+      expect(confirmDialog()!.textContent).toContain('library.outdated.returnMessage');
+      await use(confirmButton('reject'));
+      expect(api.delete).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(control('return'));
+
+      await confirmReturn();
+      expect(api.delete).toHaveBeenCalledOnceWith('skills', 'mine');
+      expect(rows().length).toBe(1);
+      expect(detail()!.textContent).toContain('shared text');
+      expect(control('return')).toBeNull();
+      expect(document.activeElement).toBe(title());
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when the shared skill no longer exists', async () => {
+      shared = () => Promise.reject(new HttpError('m', 404, {}));
+      await openMine();
+      await confirmReturn();
+
+      expect(api.delete).not.toHaveBeenCalled();
+      expect(told()).toEqual(refused('library.outdated.gone'));
+      expect(detail()!.textContent).toContain('my text');
+      expect(rows().length).toBe(1);
+    });
+
+    it('deletes nothing when the shared skill cannot be read', async () => {
+      shared = () => Promise.reject(new Error('down'));
+      await openMine();
+      await confirmReturn();
+
+      expect(api.delete).not.toHaveBeenCalled();
+      expect(told()).toEqual(refused('library.outdated.unreadable'));
+      expect(detail()!.textContent).toContain('my text');
+    });
+
+    it('keeps the personal version when it cannot be deleted', async () => {
+      api.delete.and.rejectWith(new HttpError('m', 500, {}));
+      await openMine();
+      await confirmReturn();
+
+      expect(rows().length).toBe(2);
+      expect(detail()!.textContent).toContain('my text');
+      // The API's own toast has told the user.
+      expect(notify).not.toHaveBeenCalled();
     });
   });
 

@@ -1,0 +1,37 @@
+@let list = versions();
+@if (list === "loading") {
+  <p class="versions__notice" role="status">{{ "library.loading" | translate }}</p>
+} @else if (list === "error") {
+  <p class="versions__error" role="alert">{{ "library.versions.error" | translate }}</p>
+} @else {
+  @for (version of list; track version.version) {
+    <details class="versions__item" data-test="version">
+      <summary>
+        <span class="versions__number" [id]="'library-version-' + version.version">
+          {{ "library.versions.number" | translate: { number: version.version } }}
+        </span>
+        <app-library-record-meta [record]="version" [currentUserId]="currentUserId()" />
+      </summary>
+      <button
+        pButton
+        type="button"
+        size="small"
+        [label]="'library.restore' | translate"
+        [attr.aria-describedby]="'library-version-' + version.version"
+        (click)="restored.emit(version.version)"
+        data-test="restore-version"
+      ></button>
+      <!-- As text, not as markdown: the user sees exactly what comes back. -->
+      @if ("text" in version) {
+        <p class="versions__text">{{ version.text }}</p>
+        @if (version.tag) {
+          <p class="versions__text versions__text--muted">{{ version.tag }}</p>
+        }
+      } @else {
+        <p class="versions__text versions__text--name">{{ version.name }}</p>
+        <p class="versions__text versions__text--muted">{{ version.description }}</p>
+        <p class="versions__text">{{ version.content }}</p>
+      }
+    </details>
+  }
+}

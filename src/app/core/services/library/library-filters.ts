@@ -33,6 +33,9 @@ interface Located {
   readonly scope: LibraryScope;
 }
 
+/** The condition that orders the records of a group. */
+const WITHIN = { scope: 'metadata', metadata: 'scope', none: 'none' } as const;
+
 export const NO_FILTERS: LibraryFilters = { owner: null, scopeId: null, metadata: null };
 
 export function filterRecords<T extends Located>(
@@ -90,8 +93,26 @@ export function metadataChoices(
   }));
 }
 
+/**
+ * Inside a group, the records with the same conditions are next to each other,
+ * the most recently updated first.
+ */
+export function groupRecords<T extends Located & { readonly updated_at: string }>(
+  records: readonly T[],
+  grouping: LibraryGrouping,
+): readonly LibraryGroup<T>[] {
+  // Parsed: the server leaves out the microseconds when they are zero.
+  const latestFirst = [...records].sort(
+    (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at),
+  );
+  return groupBy(latestFirst, grouping).map((group) => ({
+    label: group.label,
+    records: groupBy(group.records, WITHIN[grouping]).flatMap((same) => same.records),
+  }));
+}
+
 /** Sorted by label, the records without the condition last. */
-export function groupRecords<T extends Located>(
+function groupBy<T extends Located>(
   records: readonly T[],
   grouping: LibraryGrouping,
 ): readonly LibraryGroup<T>[] {
@@ -131,7 +152,7 @@ function startsWith(path: Metadata, start: Metadata): boolean {
 }
 
 /** The label is not one: a value may contain its separators. */
-function pathKey(path: Metadata): string {
+export function pathKey(path: Metadata): string {
   return JSON.stringify(path.map(({ key, value }) => [key, value]));
 }
 

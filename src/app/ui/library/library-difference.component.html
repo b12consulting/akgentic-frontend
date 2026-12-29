@@ -1,0 +1,15 @@
+@let both = texts();
+@if (both === "loading") {
+  <p class="difference__notice" role="status">{{ "library.loading" | translate }}</p>
+} @else if (both === "error") {
+  <p class="difference__error" role="alert">{{ "library.outdated.error" | translate }}</p>
+} @else {
+  <p class="difference__notice">{{ "library.outdated.legend" | translate }}</p>
+  <nu-monaco-diff-editor
+    height="50vh"
+    [old]="both.mine"
+    [new]="both.shared"
+    [options]="options"
+    (event)="onEditorEvent($event)"
+  />
+}
