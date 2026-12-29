@@ -173,6 +173,15 @@ describe('LibraryComponent', () => {
     expect(detail()).toBeNull();
   });
 
+  it('names the detail after the open skill', async () => {
+    api.get.and.resolveTo(makeSkill());
+    await render();
+    await click(rows()[0]);
+
+    const titleId = document.querySelector('[role="dialog"]')!.getAttribute('aria-labelledby')!;
+    expect(document.getElementById(titleId)?.textContent?.trim()).toBe('Reporting');
+  });
+
   it('fetches a skill and renders its content as sanitised markdown', async () => {
     const content = [
       '**bold**',
