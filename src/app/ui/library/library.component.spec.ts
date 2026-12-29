@@ -147,6 +147,7 @@ describe('LibraryComponent', () => {
       'delete',
       'listVersions',
       'restore',
+      'importSkills',
     ]);
     api.listSkills.and.resolveTo([makeSkill()]);
     api.listMemories.and.resolveTo([makeMemory({ tag: 'style' })]);
@@ -437,6 +438,78 @@ describe('LibraryComponent', () => {
     expect(control('create').textContent).toContain('library.newSkill');
     await openTab(1);
     expect(control('create').textContent).toContain('library.newMemory');
+  });
+
+  it('offers to import and export on the skills only, whatever the list shows', async () => {
+    const offered = (): boolean[] => ['import', 'export'].map((name) => control(name) !== null);
+    api.listSkills.and.resolveTo([]);
+    await render();
+    expect(emptyTitle()).toBe('library.emptySkills');
+    expect(offered()).toEqual([true, true]);
+    await openTab(1);
+    expect(offered()).toEqual([false, false]);
+
+    fixture.destroy();
+    api.listSkills.and.rejectWith(new Error('down'));
+    await render();
+    expect(emptyTitle()).toBe('library.error');
+    expect(offered()).toEqual([true, true]);
+  });
+
+  it('lets an administrator only import for all users', async () => {
+    await render();
+    await click(control('import'));
+    expect(control('import-share')).toBeNull();
+
+    currentUser$.next({ user_id: 'u-1', roles: ['admin'] });
+    await settle();
+    expect(control('import-share')).not.toBeNull();
+  });
+
+  describe('after an import', () => {
+    async function importFile(): Promise<void> {
+      await render();
+      await choose('grouping', 'library.filter.noGroup');
+      await choose('owner', 'library.personal');
+      await search('report');
+      await click(control('import'));
+      const chosenFile = new DataTransfer();
+      chosenFile.items.add(new File(['x'], 'skills.json'));
+      const input = document.querySelector<HTMLInputElement>('#library-import-file')!;
+      input.files = chosenFile.files;
+      input.dispatchEvent(new Event('change'));
+      await settle();
+      const added = makeSkill({ id: 'new', name: 'Added', description: 'd', owner: SHARED_OWNER });
+      api.listSkills.and.resolveTo([makeSkill(), added]);
+      await click(control('import-confirm'));
+      // The select takes its new value one turn later.
+      await settle();
+    }
+    const query = (): string =>
+      host().querySelector<HTMLInputElement>('app-search-box input')!.value;
+
+    it('shows the new skills, and clears what would hide them but not the grouping', async () => {
+      api.importSkills.and.resolveTo({ imported: ['Added'], skipped: [] });
+      await importFile();
+
+      expect(titles()).toContain('Added');
+      expect(query()).toBe('');
+      expect(chosen('owner')).toBe('library.filter.everyone');
+      expect(chosen('grouping')).toBe('library.filter.noGroup');
+    });
+
+    it('leaves the view as it was when every skill was skipped', async () => {
+      api.importSkills.and.resolveTo({
+        imported: [],
+        skipped: [{ name: 'Reporting', reason: 'taken' }],
+      });
+      await importFile();
+
+      expect(titles()).toEqual(['Reporting']);
+      expect(query()).toBe('report');
+      expect(chosen('owner')).toBe('library.personal');
+      expect(chosen('grouping')).toBe('library.filter.noGroup');
+    });
   });
 
   describe('grouping and filtering', () => {

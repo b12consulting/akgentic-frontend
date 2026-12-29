@@ -16,8 +16,8 @@ import { FetchService } from './fetch.service';
 /**
  * The calls of the `/library` API, one method each.
  *
- * Every read, `create`, `update` and `restore` are `silent`: their callers tell
- * the user about a failure, or expect a 404 from a server that has no library.
+ * Every call but `delete` is `silent`: its caller tells the user about a failure,
+ * or expects a 404 from a server that has no library.
  */
 @Injectable({ providedIn: 'root' })
 export class LibraryApiService {
@@ -90,10 +90,25 @@ export class LibraryApiService {
     });
   }
 
+  /** The server's file, as it is. `undefined` if the answer is empty. */
+  async exportSkills(): Promise<Blob | undefined> {
+    return this.fetchService.fetch({
+      url: `${this.url('skills')}/export`,
+      responseType: 'blob',
+      silent: true,
+    });
+  }
+
   async importSkills(file: Blob, shared = false): Promise<SkillImportResult> {
     return this.fetchService.fetch({
       url: `${this.url('skills')}/import?shared=${shared}`,
-      options: { method: 'POST', body: file },
+      options: {
+        method: 'POST',
+        body: file,
+        // Otherwise the browser sends the type of the file.
+        headers: { 'Content-Type': 'application/octet-stream' },
+      },
+      silent: true,
     });
   }
 

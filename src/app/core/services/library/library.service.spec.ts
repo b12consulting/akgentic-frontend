@@ -19,6 +19,7 @@ describe('LibraryService', () => {
       'update',
       'delete',
       'restore',
+      'importSkills',
     ]);
     api.listSkills.and.resolveTo([]);
     api.listMemories.and.resolveTo([]);
@@ -84,6 +85,28 @@ describe('LibraryService', () => {
     await opening;
 
     expect(service.opened()).toBeNull();
+  });
+
+  describe('importing skills', () => {
+    const file = new Blob(['x']);
+
+    it('returns the result, and reads the list again without waiting for it', async () => {
+      const result = { imported: ['Reporting'], skipped: [] };
+      api.importSkills.and.resolveTo(result);
+      api.listSkills.and.returnValue(new Promise<never>(() => undefined));
+
+      expect(await service.importSkills(file, true)).toBe(result);
+      expect(api.importSkills).toHaveBeenCalledOnceWith(file, true);
+      expect(api.listSkills).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the list again after a failure too, and rejects with it', async () => {
+      const failure = new HttpError('m', 500, {});
+      api.importSkills.and.rejectWith(failure);
+
+      await expectAsync(service.importSkills(file, false)).toBeRejectedWith(failure);
+      expect(api.listSkills).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('writing', () => {

@@ -13,6 +13,8 @@ export function failureOf(err: unknown, otherwise: string): Failure {
       return { key: 'library.form.gone' };
     case 409:
       return { key: 'library.form.conflict' };
+    case 413:
+      return { key: 'library.import.tooBig' };
     case 422: {
       const detail = (err.body as { detail?: unknown } | null | undefined)?.detail;
       // FastAPI's own validation errors put a list there.

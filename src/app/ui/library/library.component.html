@@ -26,6 +26,9 @@
       [value]="query()"
       (valueChange)="query.set($event)"
     />
+    @if (activeTab() !== "memories") {
+      <app-library-transfer [isAdmin]="isAdmin()" (imported)="showAll()" />
+    }
     <button
       pButton
       type="button"

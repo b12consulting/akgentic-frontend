@@ -97,19 +97,35 @@ describe('LibraryApiService', () => {
     });
   });
 
-  it('imports a file as the body, personal unless asked otherwise', async () => {
-    const file = new Blob(['x']);
+  it('exports the skills as a file, silently', async () => {
+    await api.exportSkills();
+    expect(fetchSpy).toHaveBeenCalledOnceWith({
+      url: 'http://api/library/skills/export',
+      responseType: 'blob',
+      silent: true,
+    });
+  });
+
+  it('imports a file as the body, silently, personal unless asked otherwise', async () => {
+    const file = new Blob(['x'], { type: 'application/json' });
+    const options = {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    };
     await api.importSkills(file);
     await api.importSkills(file, true);
 
     expect(fetchSpy.calls.allArgs().map(([request]) => request)).toEqual([
       {
         url: 'http://api/library/skills/import?shared=false',
-        options: { method: 'POST', body: file },
+        options,
+        silent: true,
       },
       {
         url: 'http://api/library/skills/import?shared=true',
-        options: { method: 'POST', body: file },
+        options,
+        silent: true,
       },
     ]);
   });

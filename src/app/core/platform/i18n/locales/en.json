@@ -421,6 +421,28 @@
       "returnMessage": "This is final. Your version of this skill and all its versions are deleted.",
       "gone": "The shared skill no longer exists. Your version is kept.",
       "unreadable": "The shared skill could not be read. Your version is kept."
+    },
+    "export": {
+      "action": "Export",
+      "incomplete": "The skills with a metadata condition are not in the file.",
+      "failed": "The skills could not be exported."
+    },
+    "import": {
+      "action": "Import",
+      "title": "Import skills",
+      "toYou": "The skills are imported for you only.",
+      "toAll": "The skills are imported for all users.",
+      "skips": "A skill that already exists with the same name and conditions is skipped, never replaced.",
+      "hides": "An imported skill can hide another one with the same name from the agents.",
+      "file": "File",
+      "empty": "This file is empty.",
+      "tooBig": "The file is too big.",
+      "failed": "The import failed. Some skills may have been imported. If you import the file again, those are skipped.",
+      "summary": "Imported: {{ imported }}. Skipped: {{ skipped }}.",
+      "none": "The file has no skills.",
+      "imported": "Imported",
+      "skipped": "Skipped",
+      "close": "Close"
     }
   },
   "inspector": {

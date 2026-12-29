@@ -208,6 +208,41 @@ describe('FetchService', () => {
     });
   });
 
+  describe('responseType: "blob"', () => {
+    const request = { url: 'https://x/api/export', responseType: 'blob' as const };
+
+    it('returns the file as it is', async () => {
+      globalThis.fetch = jasmine
+        .createSpy('fetch')
+        .and.resolveTo(new Response(new Blob(['not json'], { type: 'text/plain' })));
+
+      const result = await service.fetch(request);
+
+      expect(result).toBeInstanceOf(Blob);
+      expect(await result.text()).toBe('not json');
+    });
+
+    it('toasts and throws on an error, as the other types do', async () => {
+      globalThis.fetch = jasmine
+        .createSpy('fetch')
+        .and.resolveTo(new Response('{"detail":"no"}', { status: 403 }));
+
+      const err = (await failureOf(service.fetch(request))) as HttpError;
+
+      expect(err.status).toBe(403);
+      expect(err.body).toEqual({ detail: 'no' });
+      expect(notificationsSpy.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns undefined on an empty answer', async () => {
+      globalThis.fetch = jasmine
+        .createSpy('fetch')
+        .and.resolveTo(new Response(null, { status: 204 }));
+
+      expect(await service.fetch(request)).toBeUndefined();
+    });
+  });
+
   describe('credentials: include injection', () => {
     it('injects credentials: "include" when hideLogin is false (default behaviour preserved)', async () => {
       const fetchSpy = jasmine

@@ -59,6 +59,7 @@ import { Failure, failureOf } from './library-failure';
 import { LibraryFilterComponent, LibraryFilterOption } from './library-filter.component';
 import { LibraryFormTarget, LibraryRecordFormComponent } from './library-record-form.component';
 import { LibraryRecordMetaComponent } from './library-record-meta.component';
+import { LibraryTransferComponent } from './library-transfer.component';
 import { LibraryVersionsComponent } from './library-versions.component';
 
 /** One record of either kind, as the list draws it. */
@@ -95,7 +96,7 @@ function tabState(list: LibraryList<unknown>, groups: readonly unknown[]): Libra
 
 /**
  * The library page: the skills and memories agents load for the user, who can
- * create, edit, restore and delete their own. Only an administrator writes a shared
+ * create, edit, restore, import and delete their own. Only an administrator writes a shared
  * skill, which hides the controls here and is enforced by the server.
  *
  * The text comes from agents, so it is interpolated, and a skill's
@@ -114,6 +115,7 @@ function tabState(list: LibraryList<unknown>, groups: readonly unknown[]): Libra
     LibraryFilterComponent,
     LibraryRecordFormComponent,
     LibraryRecordMetaComponent,
+    LibraryTransferComponent,
     LibraryVersionsComponent,
     MarkdownModule,
     SearchBoxComponent,
@@ -431,7 +433,7 @@ export class LibraryComponent implements OnInit {
     );
   }
 
-  private showAll(): void {
+  showAll(): void {
     this.query.set('');
     this.clearFilters();
   }

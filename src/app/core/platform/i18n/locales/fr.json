@@ -421,6 +421,28 @@
       "returnMessage": "C'est définitif. Votre version de cette compétence et toutes ses versions sont supprimées.",
       "gone": "La compétence partagée n'existe plus. Votre version est conservée.",
       "unreadable": "La compétence partagée n'a pas pu être lue. Votre version est conservée."
+    },
+    "export": {
+      "action": "Exporter",
+      "incomplete": "Les compétences avec une condition de métadonnées ne sont pas dans le fichier.",
+      "failed": "Les compétences n'ont pas pu être exportées."
+    },
+    "import": {
+      "action": "Importer",
+      "title": "Importer des compétences",
+      "toYou": "Les compétences sont importées pour vous uniquement.",
+      "toAll": "Les compétences sont importées pour tous les utilisateurs.",
+      "skips": "Une compétence qui existe déjà avec le même nom et les mêmes conditions est ignorée, jamais remplacée.",
+      "hides": "Une compétence importée peut en cacher une autre du même nom aux agents.",
+      "file": "Fichier",
+      "empty": "Ce fichier est vide.",
+      "tooBig": "Le fichier est trop volumineux.",
+      "failed": "L'import a échoué. Certaines compétences ont peut-être été importées. Si vous importez à nouveau le fichier, elles seront ignorées.",
+      "summary": "Importées : {{ imported }}. Ignorées : {{ skipped }}.",
+      "none": "Le fichier ne contient aucune compétence.",
+      "imported": "Importées",
+      "skipped": "Ignorées",
+      "close": "Fermer"
     }
   },
   "inspector": {

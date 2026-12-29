@@ -8,6 +8,7 @@ import {
   LibraryRecords,
   LibraryUpdates,
   MemoryRecord,
+  SkillImportResult,
   SkillRecord,
   SkillSummary,
 } from '../../protocol/library.interface';
@@ -191,6 +192,18 @@ export class LibraryService {
     }
     this.drop(kind, id);
     return true;
+  }
+
+  /**
+   * Rejects as `create` does. The list is read again either way: an import that
+   * fails may have saved some skills.
+   */
+  async importSkills(file: Blob, shared: boolean): Promise<SkillImportResult> {
+    try {
+      return await this.api.importSkills(file, shared);
+    } finally {
+      void this.loadSkills();
+    }
   }
 
   /** In its list, and in the detail if it is the open record. */

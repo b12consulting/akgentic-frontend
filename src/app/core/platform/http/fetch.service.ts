@@ -11,12 +11,13 @@ import { ConfigService } from '../config/config.service';
  * - `'text'` — calls `response.text()` instead. Needed for endpoints that
  *   return `application/yaml` (e.g. admin namespace export), on which
  *   `response.json()` would raise `SyntaxError`.
+ * - `'blob'` — calls `response.blob()`, for a file the app does not read.
  *
  * Option A (single `fetch()` method with a new option) was chosen over a
  * sibling `fetchText()` method to avoid duplicating the error-notification,
  * `credentials: 'include'`, and 204/empty-body branches at two sites.
  */
-export type FetchResponseType = 'json' | 'text';
+export type FetchResponseType = 'json' | 'text' | 'blob';
 
 /**
  * Any failure `FetchService` has ALREADY notified the user about (ADR-026 §1).
@@ -143,7 +144,8 @@ export class FetchService {
    * the redirect) happens here, once, before either throw.
    *
    * @param responseType `'json'` (default) returns `response.json()`;
-   *   `'text'` returns `response.text()` as a string.
+   *   `'text'` returns `response.text()` as a string; `'blob'` returns
+   *   `response.blob()`.
    *
    * @param silent Suppress the failure toast. THE THROW IS UNCHANGED. An
    *   expired session never toasts whatever this says, and is sent to login
@@ -242,7 +244,14 @@ export class FetchService {
       return undefined;
     }
 
-    return responseType === 'text' ? response.text() : response.json();
+    switch (responseType) {
+      case 'text':
+        return response.text();
+      case 'blob':
+        return response.blob();
+      default:
+        return response.json();
+    }
   }
 
   /** A 401 the session probe confirms. Other statuses and `hideLogin` never probe. */
