@@ -77,11 +77,9 @@ export class LibraryTransferComponent {
     viewChild.required<ElementRef<HTMLButtonElement>>('importButton');
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
 
-  private exporting = false;
-
   async exportSkills(): Promise<void> {
-    if (this.exporting) return;
-    this.exporting = true;
+    if (this.library.exporting) return;
+    this.library.exporting = true;
     try {
       const file = await this.api.exportSkills();
       if (!file?.size) {
@@ -96,7 +94,7 @@ export class LibraryTransferComponent {
       const forbidden = err instanceof HttpError && err.status === 403;
       this.notify('error', forbidden ? 'library.form.forbidden' : 'library.export.failed');
     } finally {
-      this.exporting = false;
+      this.library.exporting = false;
     }
   }
 

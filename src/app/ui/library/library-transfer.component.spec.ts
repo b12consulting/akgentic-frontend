@@ -149,6 +149,17 @@ describe('LibraryTransferComponent', () => {
       await click('export');
       expect(api.exportSkills).toHaveBeenCalledTimes(2);
     });
+
+    it('sends no second request when the user leaves the tab and comes back', async () => {
+      api.exportSkills.and.returnValue(new Promise<never>(() => undefined));
+      await render();
+      await click('export');
+      fixture.destroy();
+      await render();
+      await click('export');
+
+      expect(api.exportSkills).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('before an import', () => {

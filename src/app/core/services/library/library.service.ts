@@ -82,6 +82,8 @@ export class LibraryService {
       .sort((a, b) => deletedAt(b) - deletedAt(a));
   });
   readonly opened = this.openedRecord.asReadonly();
+  /** An export is in flight. Kept here, since its button goes away with the tab. */
+  exporting = false;
 
   /** Start afresh: no open record, and both lists read again. */
   load(): void {

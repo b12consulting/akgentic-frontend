@@ -202,6 +202,11 @@
   }
 }
 
+// Focused by code only, and not a control: no ring.
+.p-dialog-title:focus {
+  outline: none;
+}
+
 .library__detail {
   display: flex;
   flex-direction: column;

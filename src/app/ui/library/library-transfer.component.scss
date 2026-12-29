@@ -17,6 +17,20 @@
   border: 0;
 }
 
+.transfer__fields ::file-selector-button {
+  margin-right: 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--akg-control-border);
+  border-radius: var(--akg-control-radius);
+  background: var(--akg-control-bg);
+  font: inherit;
+  color: var(--akg-control-fg);
+}
+
+.transfer__fields input[type="file"] {
+  font: inherit;
+}
+
 .transfer__share {
   display: flex;
   align-items: center;
@@ -29,6 +43,11 @@
 
 .transfer__summary {
   margin: 0;
+
+  // Focused by code only, and not a control: no ring.
+  &:focus {
+    outline: none;
+  }
 }
 
 .transfer__heading {
