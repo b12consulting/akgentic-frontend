@@ -3,8 +3,11 @@
     "cancel": "Annuler",
     "copiedToClipboard": "Contenu copié dans le presse-papiers",
     "create": "Créer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
     "next": "Suivant",
-    "refresh": "Actualiser"
+    "refresh": "Actualiser",
+    "save": "Enregistrer"
   },
   "home": {
     "teamType": "Type d'équipe",
@@ -348,7 +351,43 @@
     "shared": "Partagée",
     "everywhere": "S'applique partout",
     "scope": "Portée",
-    "you": "Vous"
+    "you": "Vous",
+    "newSkill": "Nouvelle compétence",
+    "newMemory": "Nouvelle mémoire",
+    "editSkill": "Modifier la compétence",
+    "editMemory": "Modifier la mémoire",
+    "form": {
+      "name": "Nom",
+      "description": "Description",
+      "content": "Contenu",
+      "text": "Texte",
+      "tag": "Étiquette (facultatif)",
+      "size": "{{ size }} / {{ max }} caractères",
+      "tooLong": "Trop long : {{ size }} / {{ max }} caractères",
+      "share": "Partager avec tous les utilisateurs",
+      "shareBlocked": "Une compétence avec une condition de métadonnées ne peut pas être partagée.",
+      "conditions": "Où elle s'applique",
+      "conditionsHint": "Sans condition, elle s'applique partout. Les valeurs doivent correspondre exactement, majuscules comprises.",
+      "scopeId": "Portée (facultatif)",
+      "metadataOrder": "Classez les métadonnées de la plus générale à la plus précise. Les mêmes clés dans un autre ordre forment une autre condition.",
+      "metadataKey": "Clé de métadonnée",
+      "metadataValue": "Valeur",
+      "metadataIncomplete": "Indiquez une clé et une valeur.",
+      "metadataBlocked": "Une compétence partagée ne peut pas avoir de condition de métadonnées.",
+      "addMetadata": "Ajouter une métadonnée",
+      "removeMetadata": "Retirer cette métadonnée",
+      "conflict": "Cet élément a changé depuis que vous l'avez ouvert.",
+      "reload": "Recharger et perdre ma saisie",
+      "reloadFailed": "L'élément n'a pas pu être rechargé.",
+      "forbidden": "Vous n'avez pas le droit de faire cela.",
+      "gone": "Cet élément n'existe plus.",
+      "failed": "L'élément n'a pas pu être enregistré."
+    },
+    "delete": {
+      "title": "Supprimer définitivement ?",
+      "message": "C'est définitif. Toutes les versions sont supprimées.",
+      "sharedMessage": "C'est définitif. Toutes les versions sont supprimées, et tous les utilisateurs perdent cette compétence."
+    }
   },
   "inspector": {
     "trace": {

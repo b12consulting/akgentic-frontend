@@ -132,6 +132,12 @@
   gap: 12px;
 }
 
+.library__detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .library__memory-text {
   margin: 0;
   white-space: pre-wrap;

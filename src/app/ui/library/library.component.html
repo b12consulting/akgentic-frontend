@@ -26,6 +26,17 @@
       [value]="query()"
       (valueChange)="query.set($event)"
     />
+    <button
+      pButton
+      type="button"
+      size="small"
+      icon="pi pi-plus"
+      [label]="
+        (activeTab() === 'memories' ? 'library.newMemory' : 'library.newSkill') | translate
+      "
+      (click)="create()"
+      data-test="create"
+    ></button>
   </div>
 
   <p-tabs [(value)]="activeTab">
@@ -126,6 +137,41 @@
           }
         }
       }
+      @if (canWrite(opened)) {
+        <div class="library__detail-actions">
+          @if (opened.kind === "memories" || opened.status === "ready") {
+            <button
+              pButton
+              type="button"
+              size="small"
+              [label]="'common.edit' | translate"
+              (click)="edit(opened)"
+              data-test="edit"
+            ></button>
+          }
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="danger"
+            [outlined]="true"
+            [label]="'common.delete' | translate"
+            (click)="confirmDelete(opened)"
+            data-test="delete"
+          ></button>
+        </div>
+      }
     </div>
   }
 </p-dialog>
+
+@if (form(); as target) {
+  <app-library-record-form
+    [target]="target"
+    [isAdmin]="isAdmin()"
+    (saved)="onSaved(target)"
+    (cancelled)="form.set(null)"
+  />
+}
+
+<p-confirmdialog [draggable]="false" [style]="{ width: 'min(420px, 90vw)' }" />

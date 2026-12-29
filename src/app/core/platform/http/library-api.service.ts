@@ -16,8 +16,9 @@ import { FetchService } from './fetch.service';
 /**
  * The calls of the `/library` API, one method each.
  *
- * The list and detail reads are `silent`: their callers show the failure in the
- * page, or expect a 404 from a server that has no library.
+ * The list and detail reads, `create` and `update` are `silent`: their callers
+ * show the failure in the page, or expect a 404 from a server that has no
+ * library.
  */
 @Injectable({ providedIn: 'root' })
 export class LibraryApiService {
@@ -45,6 +46,7 @@ export class LibraryApiService {
     return this.fetchService.fetch({
       url: this.url(kind),
       options: this.json('POST', record),
+      silent: true,
     });
   }
 
@@ -56,6 +58,7 @@ export class LibraryApiService {
     return this.fetchService.fetch({
       url: this.url(kind, id),
       options: this.json('PUT', record),
+      silent: true,
     });
   }
 

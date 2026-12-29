@@ -54,23 +54,25 @@ describe('LibraryApiService', () => {
     });
   });
 
-  it('creates a record', async () => {
+  it('creates a record silently', async () => {
     await api.create('skills', { ...skill, shared: true });
     expect(fetchSpy).toHaveBeenCalledOnceWith({
       url: 'http://api/library/skills',
       options: json('POST', { ...skill, shared: true }),
+      silent: true,
     });
   });
 
-  it('updates a record with the version it was read at', async () => {
+  it('updates a record silently, with the version it was read at', async () => {
     await api.update('memories', 'm-1', { ...memory, expected_version: 3 });
     expect(fetchSpy).toHaveBeenCalledOnceWith({
       url: 'http://api/library/memories/m-1',
       options: json('PUT', { ...memory, expected_version: 3 }),
+      silent: true,
     });
   });
 
-  it('deletes a record', async () => {
+  it('deletes a record, and lets the toast report a failure', async () => {
     await api.delete('skills', 's-1');
     expect(fetchSpy).toHaveBeenCalledOnceWith({
       url: 'http://api/library/skills/s-1',

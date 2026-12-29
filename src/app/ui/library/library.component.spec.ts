@@ -6,8 +6,9 @@ import { provideTranslateTesting } from '../../../testing/i18n-testing';
 import { makeMemory, makeSkill } from '../../../testing/library-builders';
 import { providePrimeNGTesting } from '../../../testing/primeng-testing';
 import { AuthService } from '../../core/platform/auth/auth.service';
+import { HttpError } from '../../core/platform/http/fetch.service';
 import { LibraryApiService } from '../../core/platform/http/library-api.service';
-import { SkillRecord } from '../../core/protocol/library.interface';
+import { SHARED_OWNER, SkillRecord } from '../../core/protocol/library.interface';
 import { LibraryService } from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
 import { LibraryComponent } from './library.component';
@@ -18,11 +19,19 @@ describe('LibraryComponent', () => {
   let api: jasmine.SpyObj<LibraryApiService>;
   let isRailCollapsed$: BehaviorSubject<boolean>;
   let toggleRail: jasmine.Spy;
+  let currentUser$: BehaviorSubject<{ user_id: string; roles?: string[] }>;
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const rows = (): HTMLButtonElement[] => Array.from(host().querySelectorAll('.library__row'));
   /** Page and dialog alike, wherever PrimeNG attached the dialog. */
   const detail = (): HTMLElement | null => document.querySelector('.library__detail');
+  const control = (name: string): HTMLButtonElement =>
+    document.querySelector<HTMLButtonElement>(`[data-test="${name}"]`)!;
+  const field = (name: string): HTMLInputElement =>
+    document.querySelector<HTMLInputElement>(`#library-form-${name}`)!;
+  const confirmDialog = (): HTMLElement | null => document.querySelector('.p-confirmdialog');
+  const confirmButton = (name: 'accept' | 'reject'): HTMLButtonElement =>
+    document.querySelector<HTMLButtonElement>(`.p-confirmdialog-${name}-button`)!;
   const emptyTitle = (): string | undefined =>
     host().querySelector('.empty-title')?.textContent?.trim();
 
@@ -43,8 +52,11 @@ describe('LibraryComponent', () => {
   }
 
   async function search(query: string): Promise<void> {
-    const input = host().querySelector<HTMLInputElement>('app-search-box input')!;
-    input.value = query;
+    await type(host().querySelector<HTMLInputElement>('app-search-box input')!, query);
+  }
+
+  async function type(input: HTMLInputElement, value: string): Promise<void> {
+    input.value = value;
     input.dispatchEvent(new Event('input'));
     await settle();
   }
@@ -59,10 +71,14 @@ describe('LibraryComponent', () => {
       'listSkills',
       'listMemories',
       'get',
+      'create',
+      'update',
+      'delete',
     ]);
     api.listSkills.and.resolveTo([makeSkill()]);
     api.listMemories.and.resolveTo([makeMemory({ tag: 'style' })]);
     isRailCollapsed$ = new BehaviorSubject(false);
+    currentUser$ = new BehaviorSubject({ user_id: 'u-1' });
     toggleRail = jasmine.createSpy('toggleRail');
 
     TestBed.configureTestingModule({
@@ -73,7 +89,7 @@ describe('LibraryComponent', () => {
         provideMarkdown(),
         LibraryService,
         { provide: LibraryApiService, useValue: api },
-        { provide: AuthService, useValue: { currentUser$: new BehaviorSubject({ user_id: 'u-1' }) } },
+        { provide: AuthService, useValue: { currentUser$ } },
         { provide: ViewService, useValue: { isRailCollapsed$, toggleRail } },
       ],
     });
@@ -242,18 +258,182 @@ describe('LibraryComponent', () => {
     expect(detail()?.textContent).not.toContain('content of a');
   });
 
-  it('offers nothing but reading', async () => {
-    api.get.and.resolveTo(makeSkill({ content: 'text' }));
-    await render();
-    await click(rows()[0]);
+  describe('who may write', () => {
+    const SHARED = makeSkill({ owner: SHARED_OWNER, content: 'text' });
 
-    // The one row of the open tab, and the dialog's own close button.
-    const buttons = Array.from(host().querySelectorAll('button')).filter(
-      (button) => button.getAttribute('role') !== 'tab',
-    );
-    expect(buttons.length).toBe(2);
-    expect(buttons[0].classList).toContain('library__row');
-    expect(buttons[1].classList).toContain('p-dialog-close-button');
+    it('offers a user nothing on a shared skill, and no sharing', async () => {
+      api.listSkills.and.resolveTo([SHARED]);
+      api.get.and.resolveTo(SHARED);
+      await render();
+      await click(rows()[0]);
+      expect(detail()!.querySelector('button')).toBeNull();
+
+      await click(document.querySelector<HTMLElement>('.p-dialog-close-button')!);
+      await click(control('create'));
+      expect(field('name')).not.toBeNull();
+      expect(control('share')).toBeNull();
+    });
+
+    it('offers an administrator both, once the role arrives', async () => {
+      api.listSkills.and.resolveTo([SHARED]);
+      api.get.and.resolveTo(SHARED);
+      await render();
+      await click(rows()[0]);
+      expect(control('edit')).toBeNull();
+
+      currentUser$.next({ user_id: 'u-1', roles: ['admin'] });
+      await settle();
+      expect(control('delete')).not.toBeNull();
+      expect(control('edit')).not.toBeNull();
+
+      await click(document.querySelector<HTMLElement>('.p-dialog-close-button')!);
+      await click(control('create'));
+      expect(control('share')).not.toBeNull();
+      await click(control('cancel'));
+
+      await openTab(1);
+      await click(control('create'));
+      expect(field('text')).not.toBeNull();
+      expect(control('share')).toBeNull();
+    });
+
+    it('offers Edit and Delete on a personal record, and nothing else', async () => {
+      await render();
+      await openTab(1);
+      await click(rows()[0]);
+      const names = Array.from(detail()!.querySelectorAll('button')).map(
+        (button) => button.dataset['test'],
+      );
+      expect(names).toEqual(['edit', 'delete']);
+    });
+
+    it('offers Edit on a skill only once its content is there', async () => {
+      let answer!: (skill: SkillRecord) => void;
+      api.get.and.returnValue(new Promise<never>((resolve) => (answer = resolve as never)));
+      await render();
+      await click(rows()[0]);
+      expect(control('delete')).not.toBeNull();
+      expect(control('edit')).toBeNull();
+
+      answer(makeSkill({ content: 'text' }));
+      await settle();
+      expect(control('edit')).not.toBeNull();
+    });
+  });
+
+  it('offers to create in an empty tab and in a failed one', async () => {
+    api.listSkills.and.resolveTo([]);
+    api.listMemories.and.rejectWith(new Error('down'));
+    await render();
+    expect(control('create').textContent).toContain('library.newSkill');
+    await openTab(1);
+    expect(control('create').textContent).toContain('library.newMemory');
+  });
+
+  it('shows a created record first, and clears the search that would hide it', async () => {
+    api.create.and.resolveTo(makeMemory({ id: 'new', text: 'Created' }) as never);
+    await render();
+    await openTab(1);
+    await search('short');
+    await click(control('create'));
+    await type(field('text'), 'Created');
+    await click(control('save'));
+
+    expect(field('text')).toBeNull();
+    expect(rows().map((row) => row.querySelector('.library__row-title')?.textContent)).toEqual([
+      'Created',
+      'Prefers short answers',
+    ]);
+    expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('');
+    expect(api.listMemories).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits an open skill in the form alone, and shows the answer in its row', async () => {
+    api.get.and.resolveTo(makeSkill({ content: 'text', version: 4 }));
+    api.update.and.resolveTo(makeSkill({ name: 'From the server' }) as never);
+    await render();
+    await search('report');
+    await click(rows()[0]);
+    await click(control('edit'));
+    expect(detail()).toBeNull();
+    expect(field('content').value).toBe('text');
+
+    await click(control('save'));
+    expect(api.update.calls.mostRecent().args[2].expected_version).toBe(4);
+    expect(field('content')).toBeNull();
+    expect(rows()[0].textContent).toContain('From the server');
+    expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('report');
+  });
+
+  it('leaves everything as it was on Cancel', async () => {
+    await render();
+    await click(control('create'));
+    await click(control('cancel'));
+
+    expect(field('name')).toBeNull();
+    expect(rows().length).toBe(1);
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  describe('deleting', () => {
+    async function askToDelete(): Promise<void> {
+      await render();
+      await openTab(1);
+      await click(rows()[0]);
+      await click(control('delete'));
+    }
+
+    it('asks first, with the focus on Cancel, and cancelling sends nothing', async () => {
+      await askToDelete();
+      expect(confirmDialog()!.textContent).toContain('library.delete.message');
+      // PrimeNG moves the focus on a timer of its own.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(document.activeElement).toBe(confirmButton('reject'));
+
+      await click(confirmButton('reject'));
+      expect(confirmDialog()).toBeNull();
+      expect(detail()).not.toBeNull();
+      expect(api.delete).not.toHaveBeenCalled();
+    });
+
+    it('closes the detail at once, and drops the row when the server has answered', async () => {
+      let answer!: () => void;
+      api.delete.and.returnValue(new Promise((resolve) => (answer = resolve)));
+      await askToDelete();
+      await click(confirmButton('accept'));
+      expect(api.delete).toHaveBeenCalledOnceWith('memories', 'memory-1');
+      expect(detail()).toBeNull();
+      expect(rows().length).toBe(1);
+
+      answer();
+      await settle();
+      expect(rows()).toEqual([]);
+    });
+
+    it('drops the row on a 404, and keeps it on another failure', async () => {
+      api.delete.and.rejectWith(new HttpError('m', 500, {}));
+      await askToDelete();
+      await click(confirmButton('accept'));
+      expect(rows().length).toBe(1);
+
+      api.delete.and.rejectWith(new HttpError('m', 404, {}));
+      await click(rows()[0]);
+      await click(control('delete'));
+      await click(confirmButton('accept'));
+      expect(rows()).toEqual([]);
+    });
+
+    it('says that all users lose a shared skill', async () => {
+      const shared = makeSkill({ owner: SHARED_OWNER });
+      currentUser$.next({ user_id: 'u-1', roles: ['admin'] });
+      api.listSkills.and.resolveTo([shared]);
+      api.get.and.resolveTo(shared);
+      await render();
+      await click(rows()[0]);
+      await click(control('delete'));
+
+      expect(confirmDialog()!.textContent).toContain('library.delete.sharedMessage');
+    });
   });
 
   it('offers the way back to a collapsed rail, and only then', async () => {

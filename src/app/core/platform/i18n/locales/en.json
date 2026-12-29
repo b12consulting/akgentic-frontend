@@ -3,8 +3,11 @@
     "cancel": "Cancel",
     "copiedToClipboard": "Content copied to the clipboard",
     "create": "Create",
+    "delete": "Delete",
+    "edit": "Edit",
     "next": "Next",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "save": "Save"
   },
   "home": {
     "teamType": "Team type",
@@ -348,7 +351,43 @@
     "shared": "Shared",
     "everywhere": "Applies everywhere",
     "scope": "Scope",
-    "you": "You"
+    "you": "You",
+    "newSkill": "New skill",
+    "newMemory": "New memory",
+    "editSkill": "Edit the skill",
+    "editMemory": "Edit the memory",
+    "form": {
+      "name": "Name",
+      "description": "Description",
+      "content": "Content",
+      "text": "Text",
+      "tag": "Tag (optional)",
+      "size": "{{ size }} / {{ max }} characters",
+      "tooLong": "Too long: {{ size }} / {{ max }} characters",
+      "share": "Share with all users",
+      "shareBlocked": "A skill with a metadata condition cannot be shared.",
+      "conditions": "Where it applies",
+      "conditionsHint": "With no condition, it applies everywhere. Values must match exactly, case included.",
+      "scopeId": "Scope (optional)",
+      "metadataOrder": "Order the metadata from the most general to the most precise. The same keys in another order are another condition.",
+      "metadataKey": "Metadata key",
+      "metadataValue": "Value",
+      "metadataIncomplete": "Give both a key and a value.",
+      "metadataBlocked": "A shared skill cannot have a metadata condition.",
+      "addMetadata": "Add metadata",
+      "removeMetadata": "Remove this metadata",
+      "conflict": "This record changed since you opened it.",
+      "reload": "Reload it and lose what I typed",
+      "reloadFailed": "The record could not be reloaded.",
+      "forbidden": "You do not have the right to do this.",
+      "gone": "This record no longer exists.",
+      "failed": "The record could not be saved."
+    },
+    "delete": {
+      "title": "Delete for good?",
+      "message": "This is final. All versions are deleted.",
+      "sharedMessage": "This is final. All versions are deleted, and all users lose this skill."
+    }
   },
   "inspector": {
     "trace": {

@@ -8,8 +8,11 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { MarkdownModule } from 'ngx-markdown';
+import { ConfirmationService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
 import { TabsModule } from 'primeng/tabs';
 import { map } from 'rxjs';
@@ -18,10 +21,20 @@ import { EmptyStateComponent } from '../../core/components/primitives/empty-stat
 import { IconButtonComponent } from '../../core/components/primitives/icon-button/icon-button.component';
 import { SearchBoxComponent } from '../../core/components/primitives/search-box/search-box.component';
 import { AuthService } from '../../core/platform/auth/auth.service';
-import { LibraryKind, MemoryRecord, SkillSummary } from '../../core/protocol/library.interface';
+import {
+  LibraryKind,
+  MemoryRecord,
+  SHARED_OWNER,
+  SkillSummary,
+} from '../../core/protocol/library.interface';
 import { searchMemories, searchSkills } from '../../core/services/library/library-search';
-import { LibraryList, LibraryService } from '../../core/services/library/library.service';
+import {
+  LibraryList,
+  LibraryService,
+  OpenedRecord,
+} from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
+import { LibraryFormTarget, LibraryRecordFormComponent } from './library-record-form.component';
 import { LibraryRecordMetaComponent } from './library-record-meta.component';
 
 /** One record of either kind, as the list draws it. */
@@ -49,18 +62,23 @@ function tabState(list: LibraryList<unknown>, rows: readonly unknown[]): Library
 }
 
 /**
- * The library page: the skills and memories agents load for the user.
+ * The library page: the skills and memories agents load for the user, who can
+ * create, edit and delete their own. Only an administrator writes a shared
+ * skill, which hides the controls here and is enforced by the server.
  *
- * Read-only. The text comes from agents, so it is interpolated, and a skill's
+ * The text comes from agents, so it is interpolated, and a skill's
  * content goes through `<markdown>`, which sanitises it.
  */
 @Component({
   selector: 'app-library',
   imports: [
     AsyncPipe,
+    ButtonModule,
+    ConfirmDialogModule,
     DialogModule,
     EmptyStateComponent,
     IconButtonComponent,
+    LibraryRecordFormComponent,
     LibraryRecordMetaComponent,
     MarkdownModule,
     SearchBoxComponent,
@@ -69,20 +87,34 @@ function tabState(list: LibraryList<unknown>, rows: readonly unknown[]): Library
   ],
   templateUrl: './library.component.html',
   styleUrl: './library.component.scss',
+  providers: [ConfirmationService],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibraryComponent implements OnInit {
   readonly library = inject(LibraryService);
   readonly viewService: ViewService = inject(ViewService);
 
+  private readonly auth = inject(AuthService);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly translate = inject(TranslateService);
+
   readonly currentUserId = toSignal(
-    inject(AuthService).currentUser$.pipe(map((user): string | null => user?.user_id ?? null)),
+    this.auth.currentUser$.pipe(map((user): string | null => user?.user_id ?? null)),
     { initialValue: null },
+  );
+  /** Followed, not read once: `/auth/me` can answer after the first render. */
+  readonly isAdmin = toSignal(
+    this.auth.currentUser$.pipe(
+      map((user: { roles?: string[] } | null) => user?.roles?.includes('admin') === true),
+    ),
+    { initialValue: false },
   );
 
   /** The type is the one `p-tabs` emits. */
   readonly activeTab = signal<string | number | undefined>('skills');
   readonly query = signal('');
+  /** What the form is open on, if it is. */
+  readonly form = signal<LibraryFormTarget | null>(null);
 
   readonly tabs = computed<readonly LibraryTab[]>(() => [this.skillsTab(), this.memoriesTab()]);
 
@@ -94,6 +126,52 @@ export class LibraryComponent implements OnInit {
     if (!visible) {
       this.library.close();
     }
+  }
+
+  create(): void {
+    const kind = this.activeTab() === 'memories' ? 'memories' : 'skills';
+    this.form.set({ kind, record: null });
+  }
+
+  canWrite(opened: OpenedRecord): boolean {
+    return opened.record.owner !== SHARED_OWNER || this.isAdmin();
+  }
+
+  /** The detail closes first, so the form is never stacked on it. */
+  edit(opened: OpenedRecord): void {
+    this.library.close();
+    this.form.set(
+      opened.kind === 'skills'
+        ? { kind: opened.kind, record: { ...opened.record, content: opened.content } }
+        : { kind: opened.kind, record: opened.record },
+    );
+  }
+
+  onSaved(target: LibraryFormTarget): void {
+    if (!target.record) {
+      this.query.set('');
+    }
+    this.form.set(null);
+  }
+
+  confirmDelete({ kind, record }: OpenedRecord): void {
+    this.confirmation.confirm({
+      header: this.translate.instant('library.delete.title'),
+      // Written as HTML: never a text of the record.
+      message:
+        record.owner === SHARED_OWNER
+          ? this.translate.instant('library.delete.sharedMessage')
+          : this.translate.instant('library.delete.message'),
+      acceptLabel: this.translate.instant('common.delete'),
+      acceptButtonProps: { severity: 'danger' },
+      rejectLabel: this.translate.instant('common.cancel'),
+      rejectButtonProps: { severity: 'secondary' },
+      defaultFocus: 'reject',
+      accept: () => {
+        this.library.close();
+        void this.library.remove(kind, record.id);
+      },
+    });
   }
 
   private skillsTab(): LibraryTab {
