@@ -444,6 +444,16 @@ describe('LibraryComponent', () => {
       expect(api.listMemories).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the focus in the filters when "Clear filters" goes away', async () => {
+      await render();
+      await choose('metadata', 'customer: acme');
+      control('clear-filters').focus();
+      await click(control('clear-filters'));
+
+      expect(control('clear-filters')).toBeNull();
+      expect(document.activeElement).toBe(filter('scope'));
+    });
+
     it('keeps the records without a scope, and those without metadata', async () => {
       await render();
       await choose('scope', 'library.filter.noScope');
@@ -537,6 +547,12 @@ describe('LibraryComponent', () => {
       expect(document.getElementById(label)!.textContent!.trim()).toBe('library.scope');
       expect(document.getElementById(itself)).toBe(scope);
       expect(scope.getAttribute('aria-label')).toBe('billing');
+    });
+
+    it('opens from its visible label too', async () => {
+      await render();
+      await click(document.getElementById('library-filter-scope-label')!);
+      expect(filter('scope').getAttribute('aria-expanded')).toBe('true');
     });
 
     it('searches a long list of choices, and only a long one', async () => {

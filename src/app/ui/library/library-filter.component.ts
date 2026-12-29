@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
+import { Select, SelectModule } from 'primeng/select';
 
 export interface LibraryFilterOption<V> {
   readonly value: V;
@@ -30,4 +30,10 @@ export class LibraryFilterComponent<V> {
   readonly options = input.required<LibraryFilterOption<V>[]>();
   /** `null` = no filter. */
   readonly value = model.required<V>();
+
+  private readonly select = viewChild.required(Select);
+
+  focus(): void {
+    this.select().focus();
+  }
 }

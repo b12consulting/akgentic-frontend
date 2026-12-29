@@ -51,6 +51,7 @@
       />
     }
     <app-library-filter
+      #scopeFilter
       name="scope"
       labelKey="library.scope"
       [options]="scopeOptions()"
@@ -65,13 +66,14 @@
       (valueChange)="setFilter({ metadata: $event })"
     />
     @if (isFiltered()) {
+      <!-- The button goes away once used, so the focus moves to a filter. -->
       <button
         pButton
         type="button"
         size="small"
         [text]="true"
         [label]="'library.filter.clear' | translate"
-        (click)="clearFilters()"
+        (click)="clearFilters(); scopeFilter.focus()"
         data-test="clear-filters"
       ></button>
     }
