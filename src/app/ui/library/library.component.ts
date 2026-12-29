@@ -55,7 +55,7 @@ import {
 } from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
 import { LibraryDifferenceComponent } from './library-difference.component';
-import { Failure, failureOf } from './library-failure';
+import { Failure, failureOf, isUnauthorized } from './library-failure';
 import { LibraryFilterComponent, LibraryFilterOption } from './library-filter.component';
 import { LibraryFormTarget, LibraryRecordFormComponent } from './library-record-form.component';
 import { LibraryRecordMetaComponent } from './library-record-meta.component';
@@ -339,11 +339,15 @@ export class LibraryComponent implements OnInit {
    * another name or other conditions, the personal version is the only copy left.
    */
   private async returnToShared(record: SkillSummary, shared: SkillSummary): Promise<void> {
-    const current = await this.library.reload('skills', shared.id).catch(() => undefined);
+    let current: SkillSummary | null;
+    try {
+      current = await this.library.reload('skills', shared.id);
+    } catch (err) {
+      if (!isUnauthorized(err)) this.tell({ key: 'library.outdated.unreadable' });
+      return;
+    }
     if (!current || !newerShared(record, [current])) {
-      this.tell({
-        key: current === undefined ? 'library.outdated.unreadable' : 'library.outdated.gone',
-      });
+      this.tell({ key: 'library.outdated.gone' });
       return;
     }
     // In one turn, so that the dialog stays. The user may have opened something else.
@@ -367,7 +371,7 @@ export class LibraryComponent implements OnInit {
       await this.library.restore(kind, record, version);
       return true;
     } catch (err) {
-      this.tell(failureOf(err, 'library.restoreFailed'));
+      if (!isUnauthorized(err)) this.tell(failureOf(err, 'library.restoreFailed'));
       return false;
     }
   }
@@ -415,7 +419,7 @@ export class LibraryComponent implements OnInit {
    * When the control in use went away with the focus: to the title of its place,
    * or to the open tab if that is gone too.
    */
-  private recoverFocus(from: 'detail' | 'deleted'): void {
+  recoverFocus(from: 'detail' | 'deleted'): void {
     // The user may have left the page meanwhile.
     if (this.destroyRef.destroyed) return;
     afterNextRender(

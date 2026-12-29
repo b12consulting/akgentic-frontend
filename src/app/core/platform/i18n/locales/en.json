@@ -339,7 +339,7 @@
     "skills": "Skills",
     "memories": "Memories",
     "memory": "Memory",
-    "search": "Search skills and memories",
+    "search": "Search this list",
     "loading": "Loading…",
     "error": "The list could not be loaded",
     "retry": "Try again",
@@ -394,6 +394,7 @@
       "reloadFailed": "The record could not be reloaded.",
       "forbidden": "You do not have the right to do this.",
       "gone": "This record no longer exists.",
+      "deletedByAgent": "An agent deleted this memory. You can restore it from the “Deleted by an agent” section, below the memories.",
       "failed": "The record could not be saved."
     },
     "delete": {
@@ -419,7 +420,7 @@
       "error": "The comparison could not be loaded.",
       "return": "Return to the shared skill",
       "returnMessage": "This is final. Your version of this skill and all its versions are deleted.",
-      "gone": "The shared skill no longer exists. Your version is kept.",
+      "gone": "There is no longer a shared skill with this name and these conditions. Your version is kept.",
       "unreadable": "The shared skill could not be read. Your version is kept."
     },
     "export": {

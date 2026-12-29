@@ -3,6 +3,11 @@ import { HttpError } from '../../core/platform/http/fetch.service';
 /** Why a request failed: a key of ours, or the server's own text. */
 export type Failure = { readonly key: string } | { readonly text: string };
 
+/** `FetchService` handles a `401`: the page adds no message of its own. */
+export function isUnauthorized(err: unknown): boolean {
+  return err instanceof HttpError && err.status === 401;
+}
+
 /** A `422` is a rule of the server's, which only its own text explains. */
 export function failureOf(err: unknown, otherwise: string): Failure {
   if (!(err instanceof HttpError)) return { key: otherwise };

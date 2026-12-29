@@ -122,6 +122,15 @@ describe('LibraryTransferComponent', () => {
       });
     });
 
+    it('says nothing on a 401', async () => {
+      api.exportSkills.and.rejectWith(new HttpError('m', 401, {}));
+      await render();
+      await click('export');
+
+      expect(api.exportSkills).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
     const failures: [string, () => Promise<Blob | undefined>, string][] = [
       ['a 403', () => Promise.reject(new HttpError('m', 403, {})), 'library.form.forbidden'],
       ['a 404', () => Promise.reject(new HttpError('m', 404, {})), 'library.export.failed'],

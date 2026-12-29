@@ -1,14 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   input,
   OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -60,10 +64,16 @@ function atMost(max: number, sent: (value: string) => string): ValidatorFn {
     sizeOf(sent(control.value)) > max ? { tooLong: true } : null;
 }
 
+/** Trimmed only if the user changed it: the server compares it exactly, spaces included. */
+function sentValue({ controls: { value } }: MetadataLine): string {
+  return value.pristine ? value.value : value.value.trim();
+}
+
 /** A line with neither a key nor a value is ignored, so it is valid. */
-function wholeLine(line: AbstractControl<{ key: string; value: string }>): ValidationErrors | null {
-  const { key, value } = line.value;
-  return (key.trim() === '') === (value.trim() === '') ? null : { incomplete: true };
+function wholeLine(control: AbstractControl): ValidationErrors | null {
+  const line = control as MetadataLine;
+  const hasKey = line.controls.key.value.trim() !== '';
+  return hasKey === (sentValue(line) !== '') ? null : { incomplete: true };
 }
 
 function textControl(...validators: ValidatorFn[]): FormControl<string> {
@@ -94,6 +104,7 @@ function textControl(...validators: ValidatorFn[]): FormControl<string> {
 export class LibraryRecordFormComponent implements OnInit {
   private readonly library = inject(LibraryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly target = input.required<LibraryFormTarget>();
   readonly isAdmin = input.required<boolean>();
@@ -144,6 +155,8 @@ export class LibraryRecordFormComponent implements OnInit {
     const records = [...this.library.skills().records, ...this.library.memories().records];
     return conditionsInUse(records.map((record) => record.scope));
   });
+
+  private readonly firstField = viewChild<ElementRef<HTMLElement>>('firstField');
 
   /** The version the form was filled from. */
   private version = 0;
@@ -206,16 +219,24 @@ export class LibraryRecordFormComponent implements OnInit {
     this.busy.set(true);
     try {
       const current = await this.library.reload(kind, record.id);
-      if (current) {
-        this.fill(current);
-      }
       this.stale.set(false);
-      this.failure.set(current ? null : { key: 'library.form.gone' });
+      if (!current) {
+        this.failure.set({ key: 'library.form.gone' });
+      } else if ('deleted_at' in current && current.deleted_at) {
+        this.failure.set({ key: 'library.form.deletedByAgent' });
+      } else {
+        this.fill(current);
+        this.failure.set(null);
+      }
     } catch (err) {
       this.failure.set(failureOf(err, 'library.form.reloadFailed'));
     } finally {
       this.busy.set(false);
     }
+    // The user may have left the page meanwhile.
+    if (this.destroyRef.destroyed) return;
+    // The button lost the focus when it was disabled.
+    afterNextRender(() => this.firstField()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private fill(record: SkillRecord | MemoryRecord): void {
@@ -249,11 +270,11 @@ export class LibraryRecordFormComponent implements OnInit {
   }
 
   private scope(): LibraryScope {
-    const { scopeId, metadata } = this.form.getRawValue();
+    const { scopeId, metadata } = this.form.controls;
     return {
-      scope_id: scopeId.trim(),
-      metadata: metadata
-        .map(({ key, value }) => ({ key: key.trim(), value: value.trim() }))
+      scope_id: scopeId.value.trim(),
+      metadata: metadata.controls
+        .map((line) => ({ key: line.controls.key.value.trim(), value: sentValue(line) }))
         .filter(({ key }) => key !== ''),
     };
   }

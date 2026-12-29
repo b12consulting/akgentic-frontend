@@ -24,7 +24,7 @@ import {
 } from '../../core/platform/notification/notification.port';
 import { SkillImportResult } from '../../core/protocol/library.interface';
 import { LibraryService } from '../../core/services/library/library.service';
-import { Failure, failureOf } from './library-failure';
+import { Failure, failureOf, isUnauthorized } from './library-failure';
 
 /** Fixed: another origin cannot read the name the server gives. */
 const FILE_NAME = 'skills.json';
@@ -91,6 +91,7 @@ export class LibraryTransferComponent {
         this.notify('info', 'library.export.incomplete');
       }
     } catch (err) {
+      if (isUnauthorized(err)) return;
       const forbidden = err instanceof HttpError && err.status === 403;
       this.notify('error', forbidden ? 'library.form.forbidden' : 'library.export.failed');
     } finally {

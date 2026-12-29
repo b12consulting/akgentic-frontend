@@ -339,7 +339,7 @@
     "skills": "Compétences",
     "memories": "Mémoires",
     "memory": "Mémoire",
-    "search": "Rechercher des compétences et des mémoires",
+    "search": "Rechercher dans cette liste",
     "loading": "Chargement…",
     "error": "La liste n'a pas pu être chargée",
     "retry": "Réessayer",
@@ -394,6 +394,7 @@
       "reloadFailed": "L'élément n'a pas pu être rechargé.",
       "forbidden": "Vous n'avez pas le droit de faire cela.",
       "gone": "Cet élément n'existe plus.",
+      "deletedByAgent": "Un agent a supprimé cette mémoire. Vous pouvez la restaurer depuis la section « Supprimées par un agent », sous les mémoires.",
       "failed": "L'élément n'a pas pu être enregistré."
     },
     "delete": {
@@ -419,7 +420,7 @@
       "error": "La comparaison n'a pas pu être chargée.",
       "return": "Revenir à la compétence partagée",
       "returnMessage": "C'est définitif. Votre version de cette compétence et toutes ses versions sont supprimées.",
-      "gone": "La compétence partagée n'existe plus. Votre version est conservée.",
+      "gone": "Il n'y a plus de compétence partagée avec ce nom et ces conditions. Votre version est conservée.",
       "unreadable": "La compétence partagée n'a pas pu être lue. Votre version est conservée."
     },
     "export": {

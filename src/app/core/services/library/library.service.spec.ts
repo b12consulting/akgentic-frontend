@@ -187,11 +187,11 @@ describe('LibraryService', () => {
       expect(service.memories().records).toEqual([current, b]);
     });
 
-    it('drops a record that a reload finds deleted or unknown', async () => {
+    it('takes out a record that a reload finds deleted or unknown', async () => {
       const deleted = makeMemory({ id: 'a', deleted_at: '2026-12-03T10:00:00Z' });
       api.get.and.resolveTo(deleted);
       service.openMemory(a);
-      expect(await service.reload('memories', 'a')).toBeNull();
+      expect(await service.reload('memories', 'a')).toBe(deleted);
       expect(service.memories().records).toEqual([b]);
       expect(service.deletedMemories()).toEqual([deleted]);
       expect(service.opened()).toBeNull();

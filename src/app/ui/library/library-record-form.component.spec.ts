@@ -5,7 +5,7 @@ import { makeMemory, makeSkill } from '../../../testing/library-builders';
 import { providePrimeNGTesting } from '../../../testing/primeng-testing';
 import { HttpError, NetworkError } from '../../core/platform/http/fetch.service';
 import { LibraryApiService } from '../../core/platform/http/library-api.service';
-import { SHARED_OWNER } from '../../core/protocol/library.interface';
+import { MemoryRecord, SHARED_OWNER } from '../../core/protocol/library.interface';
 import { LibraryService } from '../../core/services/library/library.service';
 import { LibraryFormTarget, LibraryRecordFormComponent } from './library-record-form.component';
 
@@ -164,6 +164,25 @@ describe('LibraryRecordFormComponent', () => {
       });
     });
 
+    it('trims a metadata value only if the user changed it', async () => {
+      const metadata = [
+        { key: 'client', value: ' acme ' },
+        { key: 'site', value: '  ' },
+        { key: 'case', value: '42' },
+      ];
+      const scope = { scope_id: '', metadata };
+      await render({ kind: 'memories', record: makeMemory({ scope }) });
+      await type(field('text'), 'typed');
+      await type(lines()[2].querySelectorAll('input')[1], ' 43 ');
+      await click(control('save'));
+
+      expect(api.update.calls.mostRecent().args[2].scope.metadata).toEqual([
+        metadata[0],
+        metadata[1],
+        { key: 'case', value: '43' },
+      ]);
+    });
+
     it('sends nothing twice, and locks the form meanwhile', async () => {
       api.create.and.returnValue(new Promise<never>(() => undefined));
       await render(NEW_MEMORY);
@@ -299,6 +318,14 @@ describe('LibraryRecordFormComponent', () => {
     });
   });
 
+  it('moves the focus to "Add metadata" when a line is removed', async () => {
+    await render({ kind: 'memories', record: makeMemory({ scope: CLIENT }) });
+    const remove = lines()[0].querySelector('button')!;
+    remove.focus();
+    await click(remove);
+    expect(document.activeElement).toBe(control('add-metadata'));
+  });
+
   it('suggests the conditions in use in both lists, and the values of the typed key', async () => {
     api.listSkills.and.resolveTo([makeSkill({ scope: { ...CLIENT, scope_id: 'billing' } })]);
     api.listMemories.and.resolveTo([
@@ -392,6 +419,7 @@ describe('LibraryRecordFormComponent', () => {
       api.get.and.resolveTo(makeMemory({ version: 5, text: 'current' }));
       await click(control('reload'));
       expect(field('text').value).toBe('current');
+      expect(document.activeElement).toBe(field('text'));
       expect(lines()).toEqual([]);
       expect(failure()).toBeUndefined();
       expect(control('reload')).toBeNull();
@@ -413,15 +441,30 @@ describe('LibraryRecordFormComponent', () => {
       expect(failure()).toBe('library.form.reloadFailed');
       expect(field('text').value).toBe('typed');
       expect(control('reload').disabled).toBeFalse();
+      expect(document.activeElement).toBe(field('text'));
     });
 
-    it('says a memory an agent deleted no longer exists', async () => {
-      api.get.and.resolveTo(makeMemory({ deleted_at: '2026-12-03T10:00:00Z' }));
-      await click(control('reload'));
+    const lost: [string, () => Promise<MemoryRecord>, string][] = [
+      [
+        'an agent deleted from one that no longer exists',
+        () => Promise.resolve(makeMemory({ deleted_at: '2026-12-03T10:00:00Z' })),
+        'library.form.deletedByAgent',
+      ],
+      [
+        'that no longer exists from one an agent deleted',
+        () => Promise.reject(new HttpError('m', 404, {})),
+        'library.form.gone',
+      ],
+    ];
+    for (const [name, answer, message] of lost) {
+      it(`tells a memory ${name}`, async () => {
+        api.get.and.callFake(answer as never);
+        await click(control('reload'));
 
-      expect(failure()).toBe('library.form.gone');
-      expect(field('text').value).toBe('typed');
-      expect(control('reload')).toBeNull();
-    });
+        expect(failure()).toBe(message);
+        expect(field('text').value).toBe('typed');
+        expect(control('reload')).toBeNull();
+      });
+    }
   });
 });

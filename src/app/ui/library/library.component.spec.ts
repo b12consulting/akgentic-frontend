@@ -254,8 +254,9 @@ describe('LibraryComponent', () => {
     expect(emptyTitle()).toBe('library.error');
 
     api.listMemories.and.resolveTo([makeMemory()]);
-    await click(host().querySelector<HTMLElement>('.library__retry')!);
+    await use(host().querySelector<HTMLElement>('.library__retry')!);
     expect(rows().length).toBe(1);
+    expect(document.activeElement).toBe(tab());
     expect(api.listSkills).toHaveBeenCalledTimes(1);
   });
 
@@ -1031,6 +1032,15 @@ describe('LibraryComponent', () => {
       expect(document.activeElement).toBe(tab());
     });
 
+    it('says nothing on a 401', async () => {
+      api.restore.and.rejectWith(new HttpError('m', 401, {}));
+      await openVersions();
+      await restore();
+
+      expect(api.restore).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
+    });
+
     const others: [string, unknown, string][] = [
       ['a 422', new HttpError('m', 422, { detail: 'Name <b>taken</b>' }), 'Name <b>taken</b>'],
       ['a 403', new HttpError('m', 403, {}), 'library.form.forbidden'],
@@ -1338,6 +1348,16 @@ describe('LibraryComponent', () => {
       expect(api.delete).not.toHaveBeenCalled();
       expect(told()).toEqual(refused('library.outdated.unreadable'));
       expect(detail()!.textContent).toContain('my text');
+    });
+
+    it('deletes nothing on a 401, and says nothing', async () => {
+      shared = () => Promise.reject(new HttpError('m', 401, {}));
+      await openMine();
+      await confirmReturn();
+
+      expect(api.get).toHaveBeenCalledWith('skills', 'all');
+      expect(api.delete).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
     });
 
     it('keeps the personal version when it cannot be deleted', async () => {

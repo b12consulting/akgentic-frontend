@@ -162,8 +162,8 @@ export class LibraryService {
   }
 
   /**
-   * The current record, or `null` if it no longer exists, a memory an agent
-   * deleted included. The list follows. Rejects as `create` does.
+   * The current record, or `null` if it no longer exists. A memory an agent
+   * deleted has its `deleted_at`. The list follows. Rejects as `create` does.
    */
   async reload<K extends LibraryKind>(kind: K, id: string): Promise<LibraryRecords[K] | null> {
     let record: LibraryRecords[K];
@@ -175,10 +175,7 @@ export class LibraryService {
       return null;
     }
     this.put(kind, record);
-    if ('deleted_at' in record && record.deleted_at) {
-      this.closeRecord(kind, id);
-      return null;
-    }
+    if ('deleted_at' in record && record.deleted_at) this.closeRecord(kind, id);
     return record;
   }
 

@@ -105,7 +105,12 @@
               }
               @case ("error") {
                 <app-empty-state titleKey="library.error" />
-                <button type="button" class="library__retry" (click)="tab.retry()">
+                <!-- The button goes away once used. No detail is open: the focus moves to the tab. -->
+                <button
+                  type="button"
+                  class="library__retry"
+                  (click)="tab.retry(); recoverFocus('detail')"
+                >
                   {{ "library.retry" | translate }}
                 </button>
               }
