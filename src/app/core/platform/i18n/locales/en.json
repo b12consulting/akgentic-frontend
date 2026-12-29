@@ -345,7 +345,7 @@
     "retry": "Try again",
     "emptySkills": "No skills yet",
     "emptyMemories": "No memories yet",
-    "noMatch": "Nothing matches your search",
+    "noMatch": "Nothing matches your search or filters",
     "detailError": "The content of this skill could not be loaded.",
     "personal": "Personal",
     "shared": "Shared",
@@ -356,6 +356,19 @@
     "newMemory": "New memory",
     "editSkill": "Edit the skill",
     "editMemory": "Edit the memory",
+    "filter": {
+      "owner": "Who",
+      "everyone": "Everyone",
+      "metadata": "Metadata",
+      "all": "All",
+      "noScope": "No scope",
+      "noMetadata": "No metadata",
+      "clear": "Clear filters",
+      "groupBy": "Group by",
+      "noGroup": "Nothing",
+      "find": "Find a value",
+      "noChoice": "No value matches"
+    },
     "form": {
       "name": "Name",
       "description": "Description",

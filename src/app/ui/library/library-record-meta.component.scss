@@ -10,7 +10,11 @@
 }
 
 .meta__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 2px 9px;
+  border: 1px solid transparent;
   border-radius: var(--akg-pill-radius);
   background: var(--akg-status-neutral-bg);
   color: var(--akg-status-neutral-fg);
@@ -19,4 +23,26 @@
 .meta__chip--shared {
   background: var(--akg-status-live-bg);
   color: var(--akg-status-live-fg);
+}
+
+// Told apart by colour, shape and icon, never by colour alone.
+.meta__chip--scope {
+  border-color: var(--akg-scope-border);
+  background: var(--akg-scope-bg);
+  color: var(--akg-tool-accent);
+}
+
+.meta__chip--metadata {
+  border-color: var(--akg-attention-border);
+  border-radius: 5px;
+  background: var(--akg-attention-bg);
+  color: var(--akg-attention-fg);
+}
+
+.meta__chip .pi {
+  font-size: 11px;
+}
+
+.meta__value {
+  font-weight: 600;
 }

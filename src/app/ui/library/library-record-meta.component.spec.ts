@@ -21,8 +21,11 @@ describe('LibraryRecordMetaComponent', () => {
 
   const texts = (name: string): string[] =>
     Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll(`[data-test="${name}"]`),
-      (el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        `[data-test="${name}"]`,
+      ),
+      // `innerText` keeps the parts of a chip apart, as the layout does.
+      (el) => el.innerText.replace(/\s+/g, ' ').trim(),
     );
 
   it('says whether the record is personal or shared', () => {
@@ -49,12 +52,30 @@ describe('LibraryRecordMetaComponent', () => {
         ],
       },
     });
-    expect(texts('condition')).toEqual(['library.scope: billing', 'client: acme', 'area: tax']);
+    expect(texts('condition')).toEqual(['billing', 'client acme', 'area tax']);
   });
 
   it('shows a metadata condition alone', () => {
     render({ scope: { scope_id: '', metadata: [{ key: 'client', value: 'acme' }] } });
-    expect(texts('condition')).toEqual(['client: acme']);
+    expect(texts('condition')).toEqual(['client acme']);
+  });
+
+  it('tells a scope from a metadata condition by its icon and its shape', () => {
+    render({ scope: { scope_id: 'billing', metadata: [{ key: 'client', value: 'acme' }] } });
+    const [scope, metadata] = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[data-test="condition"]'),
+    );
+
+    // The name is what a screen reader hears before the id.
+    const scopeIcon = scope.querySelector('.pi-user')!;
+    expect(scopeIcon.getAttribute('role')).toBe('img');
+    expect(scopeIcon.getAttribute('aria-label')).toBe('library.scope');
+    expect(metadata.querySelector('.pi-tag')!.getAttribute('aria-hidden')).toBe('true');
+
+    expect(getComputedStyle(metadata).borderRadius).toBe('5px');
+    expect(getComputedStyle(scope).borderRadius).not.toBe('5px');
+    expect(scope.querySelector('.meta__value')?.textContent).toBe('billing');
+    expect(metadata.querySelector('.meta__value')?.textContent).toBe('acme');
   });
 
   it('names the current user "You"', () => {

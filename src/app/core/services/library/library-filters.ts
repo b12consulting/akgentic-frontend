@@ -1,0 +1,144 @@
+import { LibraryScope, SHARED_OWNER } from '../../protocol/library.interface';
+import { conditionsInUse } from './library-conditions';
+
+type Metadata = LibraryScope['metadata'];
+
+/** `null` = no filter. The empty values are those of the wire. */
+export interface LibraryFilters {
+  readonly owner: 'personal' | 'shared' | null;
+  /** `''` = no scope. */
+  readonly scopeId: string | null;
+  /** The start of the path. `[]` = no metadata. */
+  readonly metadata: Metadata | null;
+}
+
+export type LibraryGrouping = 'scope' | 'metadata' | 'none';
+
+/** One value of a filter, and the number of records it keeps on its own. */
+export interface LibraryChoice<V> {
+  readonly value: V;
+  /** Empty for "all" and for "none", which the page names. */
+  readonly label: string;
+  readonly count: number;
+}
+
+export interface LibraryGroup<T> {
+  /** Empty for the records without the condition. */
+  readonly label: string;
+  readonly records: readonly T[];
+}
+
+interface Located {
+  readonly owner: string;
+  readonly scope: LibraryScope;
+}
+
+export const NO_FILTERS: LibraryFilters = { owner: null, scopeId: null, metadata: null };
+
+export function filterRecords<T extends Located>(
+  records: readonly T[],
+  { owner, scopeId, metadata }: LibraryFilters,
+): readonly T[] {
+  return records.filter(
+    (record) =>
+      (owner === null || owner === (record.owner === SHARED_OWNER ? 'shared' : 'personal')) &&
+      (scopeId === null || scopeId === record.scope.scope_id) &&
+      (metadata === null || startsWith(record.scope.metadata, metadata)),
+  );
+}
+
+export function ownerChoices(
+  records: readonly Located[],
+): LibraryChoice<LibraryFilters['owner']>[] {
+  return ([null, 'personal', 'shared'] as const).map((owner) => ({
+    value: owner,
+    label: '',
+    count: filterRecords(records, { ...NO_FILTERS, owner }).length,
+  }));
+}
+
+/** The chosen id is always there, even when no record has it any more. */
+export function scopeChoices(
+  records: readonly Located[],
+  chosen: string | null,
+): LibraryChoice<string | null>[] {
+  const { scopeIds } = conditionsInUse(records.map(({ scope }) => scope));
+  const named = new Set(chosen ? [...scopeIds, chosen] : scopeIds);
+  return [null, ...[...named].sort(compareLabels), ''].map((scopeId) => ({
+    value: scopeId,
+    label: scopeId ?? '',
+    count: filterRecords(records, { ...NO_FILTERS, scopeId }).length,
+  }));
+}
+
+/** Each path in use and each of its beginnings. The chosen one is always there. */
+export function metadataChoices(
+  records: readonly Located[],
+  chosen: Metadata | null,
+): LibraryChoice<Metadata | null>[] {
+  const paths = records.flatMap(({ scope }) =>
+    scope.metadata.map((_, index) => scope.metadata.slice(0, index + 1)),
+  );
+  if (chosen?.length) paths.push(chosen);
+  const named = [...new Map(paths.map((path) => [pathKey(path), path])).values()].sort((a, b) =>
+    compareLabels(pathLabel(a), pathLabel(b)),
+  );
+  return [null, ...named, []].map((metadata) => ({
+    value: metadata,
+    label: pathLabel(metadata ?? []),
+    count: filterRecords(records, { ...NO_FILTERS, metadata }).length,
+  }));
+}
+
+/** Sorted by label, the records without the condition last. */
+export function groupRecords<T extends Located>(
+  records: readonly T[],
+  grouping: LibraryGrouping,
+): readonly LibraryGroup<T>[] {
+  const groups = new Map<string, { label: string; records: T[] }>();
+  for (const record of records) {
+    const { key, label } = groupOf(record.scope, grouping);
+    const group = groups.get(key);
+    if (group) {
+      group.records.push(record);
+    } else {
+      groups.set(key, { label, records: [record] });
+    }
+  }
+  return [...groups.values()].sort(
+    (a, b) => Number(a.label === '') - Number(b.label === '') || compareLabels(a.label, b.label),
+  );
+}
+
+function groupOf(
+  { scope_id, metadata }: LibraryScope,
+  grouping: LibraryGrouping,
+): { key: string; label: string } {
+  switch (grouping) {
+    case 'scope':
+      return { key: scope_id, label: scope_id };
+    case 'metadata':
+      return { key: pathKey(metadata), label: pathLabel(metadata) };
+    case 'none':
+      return { key: '', label: '' };
+  }
+}
+
+/** Every path starts with `[]`, which stands for no metadata at all. */
+function startsWith(path: Metadata, start: Metadata): boolean {
+  if (start.length === 0) return path.length === 0;
+  return start.every(({ key, value }, i) => path[i]?.key === key && path[i].value === value);
+}
+
+/** The label is not one: a value may contain its separators. */
+function pathKey(path: Metadata): string {
+  return JSON.stringify(path.map(({ key, value }) => [key, value]));
+}
+
+function pathLabel(path: Metadata): string {
+  return path.map(({ key, value }) => `${key}: ${value}`).join(' › ');
+}
+
+function compareLabels(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true });
+}

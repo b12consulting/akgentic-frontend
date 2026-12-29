@@ -1,0 +1,29 @@
+@let id = "library-filter-" + name();
+<span class="label" [id]="id + '-label'" (click)="select.show(true)">
+  {{ labelKey() | translate }}
+</span>
+<!-- Named by its label and by itself: "Scope support". -->
+<p-select
+  #select
+  [inputId]="id"
+  [ariaLabelledBy]="id + '-label ' + id"
+  appendTo="body"
+  [options]="options()"
+  optionLabel="label"
+  optionValue="value"
+  [ngModel]="value()"
+  (ngModelChange)="value.set($event)"
+  [filter]="options().length > 10"
+  [resetFilterOnHide]="true"
+  [ariaFilterLabel]="'library.filter.find' | translate"
+  [emptyFilterMessage]="'library.filter.noChoice' | translate"
+>
+  <ng-template pTemplate="item" let-option>
+    <span class="option">
+      <span>{{ option.label }}</span>
+      @if (option.count !== undefined) {
+        <span class="option__count">{{ option.count }}</span>
+      }
+    </span>
+  </ng-template>
+</p-select>

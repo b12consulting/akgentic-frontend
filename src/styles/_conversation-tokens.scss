@@ -530,6 +530,11 @@
   --akg-attention-bg: #fdf1de;
   --akg-attention-border: #f4e2c6;
 
+  // --- Scope ---------------------------------------------------------------
+  // Where a skill or a memory applies: the ground under `--akg-tool-accent`.
+  --akg-scope-bg: #e8eefb;
+  --akg-scope-border: #cbd9f5;
+
   // One step of team hierarchy in the inspector, and the SOLE owner of that
   // number. `member-card` binds its depth as `--akg-depth` and its stylesheet
   // multiplies the two, so re-pointing this genuinely moves the indent.

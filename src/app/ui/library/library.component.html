@@ -39,7 +39,52 @@
     ></button>
   </div>
 
-  <p-tabs [(value)]="activeTab">
+  <div class="library__filters">
+    <!-- No memory is shared, so there is nothing to tell apart. -->
+    @if (activeTab() !== "memories") {
+      <app-library-filter
+        name="owner"
+        labelKey="library.filter.owner"
+        [options]="ownerOptions()"
+        [value]="filters().owner"
+        (valueChange)="setFilter({ owner: $event })"
+      />
+    }
+    <app-library-filter
+      name="scope"
+      labelKey="library.scope"
+      [options]="scopeOptions()"
+      [value]="filters().scopeId"
+      (valueChange)="setFilter({ scopeId: $event })"
+    />
+    <app-library-filter
+      name="metadata"
+      labelKey="library.filter.metadata"
+      [options]="metadataOptions()"
+      [value]="filters().metadata"
+      (valueChange)="setFilter({ metadata: $event })"
+    />
+    @if (isFiltered()) {
+      <button
+        pButton
+        type="button"
+        size="small"
+        [text]="true"
+        [label]="'library.filter.clear' | translate"
+        (click)="clearFilters()"
+        data-test="clear-filters"
+      ></button>
+    }
+    <app-library-filter
+      class="library__grouping"
+      name="grouping"
+      labelKey="library.filter.groupBy"
+      [options]="groupingOptions()"
+      [(value)]="grouping"
+    />
+  </div>
+
+  <p-tabs [value]="activeTab()" (valueChange)="openTab($event)">
     <p-tablist>
       @for (tab of tabs(); track tab.kind) {
         <p-tab [value]="tab.kind">{{ tab.labelKey | translate }}</p-tab>
@@ -66,22 +111,42 @@
                 <app-empty-state titleKey="library.noMatch" />
               }
               @default {
-                <ul class="library__list">
-                  @for (row of tab.rows; track row.record.id) {
-                    <li>
-                      <button type="button" class="library__row" (click)="row.open()">
-                        <span class="library__row-title">{{ row.title }}</span>
-                        @if (row.detail) {
-                          <span class="library__row-detail">{{ row.detail }}</span>
+                @for (group of tab.groups; track $index) {
+                  @if (grouping() !== "none") {
+                    <h2
+                      class="library__group"
+                      [class.library__group--scope]="group.label && grouping() === 'scope'"
+                      [class.library__group--metadata]="group.label && grouping() === 'metadata'"
+                    >
+                      <span>
+                        @if (group.label) {
+                          {{ group.label }}
+                        } @else if (grouping() === "scope") {
+                          {{ "library.filter.noScope" | translate }}
+                        } @else {
+                          {{ "library.filter.noMetadata" | translate }}
                         }
-                        <app-library-record-meta
-                          [record]="row.record"
-                          [currentUserId]="currentUserId()"
-                        />
-                      </button>
-                    </li>
+                      </span>
+                      <span class="library__group-count">{{ group.rows.length }}</span>
+                    </h2>
                   }
-                </ul>
+                  <ul class="library__list">
+                    @for (row of group.rows; track row.record.id) {
+                      <li>
+                        <button type="button" class="library__row" (click)="row.open()">
+                          <span class="library__row-title">{{ row.title }}</span>
+                          @if (row.detail) {
+                            <span class="library__row-detail">{{ row.detail }}</span>
+                          }
+                          <app-library-record-meta
+                            [record]="row.record"
+                            [currentUserId]="currentUserId()"
+                          />
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
               }
             }
           }

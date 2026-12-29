@@ -345,7 +345,7 @@
     "retry": "Réessayer",
     "emptySkills": "Aucune compétence pour l'instant",
     "emptyMemories": "Aucune mémoire pour l'instant",
-    "noMatch": "Aucun résultat pour votre recherche",
+    "noMatch": "Aucun résultat pour votre recherche ou vos filtres",
     "detailError": "Le contenu de cette compétence n'a pas pu être chargé.",
     "personal": "Personnelle",
     "shared": "Partagée",
@@ -356,6 +356,19 @@
     "newMemory": "Nouvelle mémoire",
     "editSkill": "Modifier la compétence",
     "editMemory": "Modifier la mémoire",
+    "filter": {
+      "owner": "Qui",
+      "everyone": "Tout le monde",
+      "metadata": "Métadonnées",
+      "all": "Toutes",
+      "noScope": "Sans portée",
+      "noMetadata": "Sans métadonnées",
+      "clear": "Effacer les filtres",
+      "groupBy": "Grouper par",
+      "noGroup": "Rien",
+      "find": "Trouver une valeur",
+      "noChoice": "Aucune valeur ne correspond"
+    },
     "form": {
       "name": "Nom",
       "description": "Description",

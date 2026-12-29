@@ -89,6 +89,7 @@ const PAIRED: readonly Pairing[] = [
   { token: '--akg-status-live-fg', ground: '--akg-status-live-bg', ratio: 4.5 },
   { token: '--akg-avatar-human-fg', ground: '--akg-avatar-human-bg', ratio: 4.5 },
   { token: '--akg-avatar-worker-fg', ground: '--akg-avatar-worker-bg', ratio: 4.5 },
+  { token: '--akg-tool-accent', ground: '--akg-scope-bg', ratio: 4.5 },
 ];
 
 /**

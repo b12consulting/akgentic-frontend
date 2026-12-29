@@ -1,14 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { provideMarkdown } from 'ngx-markdown';
 import { BehaviorSubject } from 'rxjs';
 
-import { provideTranslateTesting } from '../../../testing/i18n-testing';
+import { provideTranslateTesting, setTestTranslations } from '../../../testing/i18n-testing';
 import { makeMemory, makeSkill } from '../../../testing/library-builders';
 import { providePrimeNGTesting } from '../../../testing/primeng-testing';
 import { AuthService } from '../../core/platform/auth/auth.service';
 import { HttpError } from '../../core/platform/http/fetch.service';
 import { LibraryApiService } from '../../core/platform/http/library-api.service';
-import { SHARED_OWNER, SkillRecord } from '../../core/protocol/library.interface';
+import { LibraryScope, SHARED_OWNER, SkillRecord } from '../../core/protocol/library.interface';
 import { LibraryService } from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
 import { LibraryComponent } from './library.component';
@@ -34,6 +35,46 @@ describe('LibraryComponent', () => {
     document.querySelector<HTMLButtonElement>(`.p-confirmdialog-${name}-button`)!;
   const emptyTitle = (): string | undefined =>
     host().querySelector('.empty-title')?.textContent?.trim();
+
+  const titles = (): string[] =>
+    rows().map((row) => row.querySelector('.library__row-title')!.textContent!);
+  /** Each group as its title, its count and the titles of its rows. */
+  const groups = (): string[][] =>
+    Array.from(host().querySelectorAll('.library__list'), (list) => [
+      ...Array.from(
+        list.previousElementSibling?.matches('h2') ? list.previousElementSibling.children : [],
+        (part) => part.textContent!.trim(),
+      ),
+      ...Array.from(list.querySelectorAll('.library__row-title'), (title) => title.textContent!),
+    ]);
+  const filterNames = (): string[] =>
+    Array.from(
+      host().querySelectorAll('app-library-filter'),
+      (el) => el.getAttribute('data-filter')!,
+    );
+  const filter = (name: string): HTMLElement => document.getElementById(`library-filter-${name}`)!;
+  const chosen = (name: string): string => filter(name).textContent!.trim();
+  /** The choices of an open filter. One that is closing has let go of its panel. */
+  const options = (name: string): HTMLElement[] =>
+    Array.from(
+      document
+        .getElementById(filter(name).getAttribute('aria-controls')!)!
+        .querySelectorAll<HTMLElement>('li[role="option"]'),
+    );
+  const optionTexts = (name: string): string[][] =>
+    options(name).map((option) =>
+      Array.from(option.querySelectorAll('.option > span'), (part) => part.textContent!),
+    );
+
+  async function choose(name: string, label: string): Promise<void> {
+    await click(filter(name));
+    await click(options(name)[optionTexts(name).findIndex(([text]) => text === label)]);
+  }
+
+  async function press(target: HTMLElement, code: string): Promise<void> {
+    target.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    await settle();
+  }
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -340,20 +381,220 @@ describe('LibraryComponent', () => {
     expect(control('create').textContent).toContain('library.newMemory');
   });
 
-  it('shows a created record first, and clears the search that would hide it', async () => {
+  describe('grouping and filtering', () => {
+    const at = (scope_id: string, metadata: LibraryScope['metadata'] = []): LibraryScope => ({
+      scope_id,
+      metadata,
+    });
+    const ACME = { key: 'customer', value: 'acme' };
+    const CASE_42 = { key: 'case', value: '42' };
+
+    beforeEach(() => {
+      api.listSkills.and.resolveTo([
+        makeSkill({ id: 's1', name: 'Notes' }),
+        makeSkill({ id: 's2', name: 'Refund', scope: at('support'), owner: SHARED_OWNER }),
+        makeSkill({ id: 's3', name: 'Refund acme', scope: at('support', [ACME]) }),
+        makeSkill({ id: 's4', name: 'Refund case', scope: at('billing', [ACME, CASE_42]) }),
+      ]);
+      api.listMemories.and.resolveTo([
+        makeMemory({ id: 'm1', text: 'English' }),
+        makeMemory({ id: 'm2', text: 'Case', scope: at('support', [ACME, CASE_42]) }),
+      ]);
+    });
+
+    it('groups by scope at first, then by metadata, then not at all', async () => {
+      await render();
+      expect(groups()).toEqual([
+        ['billing', '1', 'Refund case'],
+        ['support', '2', 'Refund', 'Refund acme'],
+        ['library.filter.noScope', '1', 'Notes'],
+      ]);
+
+      await choose('grouping', 'library.filter.metadata');
+      expect(groups()).toEqual([
+        ['customer: acme', '1', 'Refund acme'],
+        ['customer: acme › case: 42', '1', 'Refund case'],
+        ['library.filter.noMetadata', '2', 'Notes', 'Refund'],
+      ]);
+
+      await choose('grouping', 'library.filter.noGroup');
+      expect(groups()).toEqual([['Notes', 'Refund', 'Refund acme', 'Refund case']]);
+    });
+
+    it('combines the filters with the search, then clears them and nothing else', async () => {
+      await render();
+      expect(control('clear-filters')).toBeNull();
+      await search('refund');
+      await choose('grouping', 'library.filter.noGroup');
+      await choose('metadata', 'customer: acme');
+      expect(titles()).toEqual(['Refund acme', 'Refund case']);
+      await choose('scope', 'support');
+      expect(titles()).toEqual(['Refund acme']);
+      await choose('owner', 'library.shared');
+      expect(titles()).toEqual([]);
+      expect(emptyTitle()).toBe('library.noMatch');
+
+      await click(control('clear-filters'));
+      expect(groups()).toEqual([['Refund', 'Refund acme', 'Refund case']]);
+      expect(chosen('owner')).toBe('library.filter.everyone');
+      expect(chosen('scope')).toBe('library.filter.all');
+      expect(chosen('metadata')).toBe('library.filter.all');
+      expect(control('clear-filters')).toBeNull();
+      expect(api.listSkills).toHaveBeenCalledTimes(1);
+      expect(api.listMemories).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the records without a scope, and those without metadata', async () => {
+      await render();
+      await choose('scope', 'library.filter.noScope');
+      expect(titles()).toEqual(['Notes']);
+      await choose('scope', 'library.filter.all');
+      await choose('metadata', 'library.filter.noMetadata');
+      expect(titles()).toEqual(['Refund', 'Notes']);
+    });
+
+    it('counts the records of the tab, whatever the search and the other filters', async () => {
+      await render();
+      await search('zzz');
+      await choose('owner', 'library.shared');
+      await click(filter('scope'));
+      expect(optionTexts('scope')).toEqual([
+        ['library.filter.all', '4'],
+        ['billing', '1'],
+        ['support', '2'],
+        ['library.filter.noScope', '1'],
+      ]);
+      await click(filter('metadata'));
+      expect(optionTexts('metadata')).toEqual([
+        ['library.filter.all', '4'],
+        ['customer: acme', '2'],
+        ['customer: acme › case: 42', '1'],
+        ['library.filter.noMetadata', '2'],
+      ]);
+    });
+
+    it('clears the filters on a tab change, and keeps the grouping and the search', async () => {
+      await render();
+      await search('case');
+      await choose('grouping', 'library.filter.metadata');
+      await choose('scope', 'billing');
+      await openTab(1);
+
+      expect(groups()).toEqual([['customer: acme › case: 42', '1', 'Case']]);
+      expect(chosen('scope')).toBe('library.filter.all');
+      expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('case');
+    });
+
+    it('offers no "who" on the memories', async () => {
+      await render();
+      expect(filterNames()).toEqual(['owner', 'scope', 'metadata', 'grouping']);
+      await openTab(1);
+      expect(filterNames()).toEqual(['scope', 'metadata', 'grouping']);
+    });
+
+    async function expectAnEmptyChoice(): Promise<void> {
+      expect(rows()).toEqual([]);
+      expect(emptyTitle()).toBe('library.noMatch');
+      expect(chosen('scope')).toBe('support');
+      await click(filter('scope'));
+      expect(optionTexts('scope')).toContain(['support', '0']);
+    }
+
+    it('keeps a filter whose last record was deleted', async () => {
+      api.delete.and.resolveTo();
+      await render();
+      await openTab(1);
+      await choose('scope', 'support');
+      await click(rows()[0]);
+      await click(control('delete'));
+      await click(confirmButton('accept'));
+
+      await expectAnEmptyChoice();
+    });
+
+    it('keeps a filter whose last record was edited', async () => {
+      api.update.and.resolveTo(makeMemory({ id: 'm2', scope: at('web') }) as never);
+      await render();
+      await openTab(1);
+      await choose('scope', 'support');
+      await click(rows()[0]);
+      await click(control('edit'));
+      await click(control('save'));
+
+      await expectAnEmptyChoice();
+    });
+
+    it('is used with the keyboard alone, and says which filter it is', async () => {
+      await render();
+      const scope = filter('scope');
+      scope.focus();
+      await press(scope, 'ArrowDown');
+      await press(scope, 'ArrowDown');
+      await press(scope, 'Enter');
+
+      expect(titles()).toEqual(['Refund case']);
+      const [label, itself] = scope.getAttribute('aria-labelledby')!.split(' ');
+      expect(document.getElementById(label)!.textContent!.trim()).toBe('library.scope');
+      expect(document.getElementById(itself)).toBe(scope);
+      expect(scope.getAttribute('aria-label')).toBe('billing');
+    });
+
+    it('searches a long list of choices, and only a long one', async () => {
+      const searchField = (): HTMLInputElement | null =>
+        document.querySelector('input[role="searchbox"]');
+      api.listSkills.and.resolveTo(
+        Array.from({ length: 9 }, (_, i) => makeSkill({ id: `${i}`, scope: at(`team ${i}`) })),
+      );
+      await render();
+      await click(filter('metadata'));
+      expect(searchField()).toBeNull();
+      await click(filter('metadata'));
+
+      await click(filter('scope'));
+      expect(searchField()!.getAttribute('aria-label')).toBe('library.filter.find');
+      await type(searchField()!, 'team 7');
+      expect(optionTexts('scope')).toEqual([['team 7', '1']]);
+    });
+
+    it('follows a change of language', async () => {
+      setTestTranslations({ library: { filter: { all: '<<all>>', noScope: '<<none>>' } } }, 'fr');
+      await render();
+      TestBed.inject(TranslateService).use('fr');
+      await settle();
+
+      expect(chosen('scope')).toBe('<<all>>');
+      await click(filter('scope'));
+      expect(optionTexts('scope').at(-1)).toEqual(['<<none>>', '1']);
+    });
+  });
+
+  it('shows a created record first, and clears what would hide it', async () => {
+    api.listMemories.and.resolveTo([
+      makeMemory(),
+      makeMemory({
+        id: 'scoped',
+        text: 'Short too',
+        scope: { scope_id: 'support', metadata: [] },
+      }),
+    ]);
     api.create.and.resolveTo(makeMemory({ id: 'new', text: 'Created' }) as never);
     await render();
     await openTab(1);
     await search('short');
+    await choose('grouping', 'library.filter.metadata');
+    await choose('scope', 'support');
+    expect(titles()).toEqual(['Short too']);
     await click(control('create'));
     await type(field('text'), 'Created');
     await click(control('save'));
+    // The select takes its new value one turn later.
+    await settle();
 
     expect(field('text')).toBeNull();
-    expect(rows().map((row) => row.querySelector('.library__row-title')?.textContent)).toEqual([
-      'Created',
-      'Prefers short answers',
+    expect(groups()).toEqual([
+      ['library.filter.noMetadata', '3', 'Created', 'Prefers short answers', 'Short too'],
     ]);
+    expect(chosen('scope')).toBe('library.filter.all');
     expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('');
     expect(api.listMemories).toHaveBeenCalledTimes(1);
   });

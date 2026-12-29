@@ -48,6 +48,46 @@
   color: var(--akg-text-muted);
 }
 
+.library__filters {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.library__grouping {
+  margin-left: auto;
+}
+
+.library__group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: var(--akg-row-padding-y) var(--akg-row-padding-x);
+  background: var(--akg-status-neutral-bg);
+  font-size: var(--akg-font-size-control);
+  font-weight: 600;
+  color: var(--akg-status-neutral-fg);
+  overflow-wrap: anywhere;
+}
+
+.library__group--scope {
+  background: var(--akg-scope-bg);
+  color: var(--akg-tool-accent);
+}
+
+.library__group--metadata {
+  background: var(--akg-attention-bg);
+  color: var(--akg-attention-fg);
+}
+
+.library__group-count {
+  font-weight: 400;
+}
+
 .library__list {
   margin: 0;
   padding: 0;

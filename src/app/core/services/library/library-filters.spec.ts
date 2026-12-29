@@ -1,0 +1,200 @@
+import { makeMemory, makeSkill } from '../../../../testing/library-builders';
+import { LibraryScope, MemoryRecord, SHARED_OWNER } from '../../protocol/library.interface';
+import {
+  filterRecords,
+  groupRecords,
+  metadataChoices,
+  NO_FILTERS,
+  ownerChoices,
+  scopeChoices,
+} from './library-filters';
+
+type Pair = [key: string, value: string];
+
+const path = (...pairs: Pair[]): LibraryScope['metadata'] =>
+  pairs.map(([key, value]) => ({ key, value }));
+
+const at = (id: string, scope_id: string, ...pairs: Pair[]): MemoryRecord =>
+  makeMemory({ id, scope: { scope_id, metadata: path(...pairs) } });
+
+const ids = (records: readonly { id: string }[]): string[] => records.map(({ id }) => id);
+
+const ACME: Pair = ['customer', 'acme'];
+const CASE_42: Pair = ['case', '42'];
+
+describe('library filters', () => {
+  const records = [
+    at('everywhere', ''),
+    at('support', 'support'),
+    at('acme', '', ACME),
+    at('case', 'support', ACME, CASE_42),
+    at('reversed', '', CASE_42, ACME),
+    at('contoso', 'support', ['customer', 'contoso']),
+  ];
+
+  describe('filterRecords', () => {
+    it('keeps everything without a filter', () => {
+      expect(filterRecords(records, NO_FILTERS)).toEqual(records);
+    });
+
+    it('tells the personal records from the shared ones', () => {
+      const skills = [makeSkill({ id: 'mine' }), makeSkill({ id: 'all', owner: SHARED_OWNER })];
+      expect(ids(filterRecords(skills, { ...NO_FILTERS, owner: 'personal' }))).toEqual(['mine']);
+      expect(ids(filterRecords(skills, { ...NO_FILTERS, owner: 'shared' }))).toEqual(['all']);
+    });
+
+    it('keeps one scope, or the records without any', () => {
+      expect(ids(filterRecords(records, { ...NO_FILTERS, scopeId: 'support' }))).toEqual([
+        'support',
+        'case',
+        'contoso',
+      ]);
+      expect(ids(filterRecords(records, { ...NO_FILTERS, scopeId: '' }))).toEqual([
+        'everywhere',
+        'acme',
+        'reversed',
+      ]);
+    });
+
+    it('keeps the metadata that starts with the path, in this order only', () => {
+      const keep = (...pairs: Pair[]): string[] =>
+        ids(filterRecords(records, { ...NO_FILTERS, metadata: path(...pairs) }));
+      expect(keep(ACME)).toEqual(['acme', 'case']);
+      expect(keep(ACME, CASE_42)).toEqual(['case']);
+      expect(keep(CASE_42)).toEqual(['reversed']);
+    });
+
+    it('keeps only the records without metadata on an empty path', () => {
+      expect(ids(filterRecords(records, { ...NO_FILTERS, metadata: [] }))).toEqual([
+        'everywhere',
+        'support',
+      ]);
+    });
+
+    it('is not fooled by a value that reads like a longer path', () => {
+      const forged = at('forged', '', ['customer', 'acme › case: 42']);
+      const metadata = path(ACME, CASE_42);
+      expect(filterRecords([forged], { ...NO_FILTERS, metadata })).toEqual([]);
+    });
+
+    it('combines the filters', () => {
+      const filters = { owner: 'personal', scopeId: 'support', metadata: path(ACME) } as const;
+      expect(ids(filterRecords(records, filters))).toEqual(['case']);
+      expect(filterRecords(records, { ...filters, owner: 'shared' })).toEqual([]);
+    });
+  });
+
+  describe('choices', () => {
+    const drawn = (choices: { label: string; count: number }[]): [string, number][] =>
+      choices.map(({ label, count }) => [label, count]);
+
+    it('counts the personal and the shared records', () => {
+      const skills = [makeSkill(), makeSkill({ owner: SHARED_OWNER }), makeSkill()];
+      expect(ownerChoices(skills).map(({ value, count }) => [value, count])).toEqual([
+        [null, 3],
+        ['personal', 2],
+        ['shared', 1],
+      ]);
+    });
+
+    it('offers all, each scope once with its exact case, then no scope', () => {
+      const scoped = [at('1', 'case 42'), at('2', 'ACME'), at('3', 'acme'), at('4', 'case 9')];
+      const choices = scopeChoices([...scoped, at('5', 'acme'), at('6', '')], null);
+      expect(choices.map(({ value, count }) => [value, count])).toEqual([
+        [null, 6],
+        ['acme', 2],
+        ['ACME', 1],
+        ['case 9', 1],
+        ['case 42', 1],
+        ['', 1],
+      ]);
+    });
+
+    it('offers each metadata path and each of its beginnings, once', () => {
+      const choices = metadataChoices(records, null);
+      expect(drawn(choices)).toEqual([
+        ['', 6],
+        ['case: 42', 1],
+        ['case: 42 › customer: acme', 1],
+        ['customer: acme', 2],
+        ['customer: acme › case: 42', 1],
+        ['customer: contoso', 1],
+        ['', 2],
+      ]);
+      expect(choices[0].value).toBeNull();
+      expect(choices.at(-1)!.value).toEqual([]);
+      expect(choices[4].value).toEqual(path(ACME, CASE_42));
+    });
+
+    it('offers a path that is only the beginning of others', () => {
+      expect(drawn(metadataChoices([at('1', '', ACME, CASE_42)], null))).toContain([
+        'customer: acme',
+        1,
+      ]);
+    });
+
+    it('keeps two paths apart when their labels are the same', () => {
+      const forged = at('forged', '', ['customer', 'acme › case: 42']);
+      const choices = metadataChoices([forged, at('1', '', ACME, CASE_42)], null);
+      expect(drawn(choices).filter(([label]) => label === 'customer: acme › case: 42')).toEqual([
+        ['customer: acme › case: 42', 1],
+        ['customer: acme › case: 42', 1],
+      ]);
+    });
+
+    it('keeps a chosen value that no record has, with a count of 0', () => {
+      expect(drawn(scopeChoices([], 'gone'))).toEqual([
+        ['', 0],
+        ['gone', 0],
+        ['', 0],
+      ]);
+      expect(drawn(metadataChoices([], path(ACME)))).toEqual([
+        ['', 0],
+        ['customer: acme', 0],
+        ['', 0],
+      ]);
+    });
+
+    it('does not repeat a chosen value', () => {
+      expect(scopeChoices(records, 'support').length).toBe(3);
+      expect(scopeChoices(records, '').length).toBe(3);
+      expect(metadataChoices(records, path(ACME)).length).toBe(7);
+      expect(metadataChoices(records, []).length).toBe(7);
+    });
+  });
+
+  describe('groupRecords', () => {
+    const drawn = (...args: Parameters<typeof groupRecords<MemoryRecord>>): [string, string[]][] =>
+      groupRecords(...args).map((group) => [group.label, ids(group.records)]);
+
+    it('groups by scope, sorted, with the records without any last', () => {
+      expect(drawn([at('w', 'web'), ...records, at('b', 'billing')], 'scope')).toEqual([
+        ['billing', ['b']],
+        ['support', ['support', 'case', 'contoso']],
+        ['web', ['w']],
+        ['', ['everywhere', 'acme', 'reversed']],
+      ]);
+    });
+
+    it('groups by the full metadata path', () => {
+      expect(drawn(records, 'metadata')).toEqual([
+        ['case: 42 › customer: acme', ['reversed']],
+        ['customer: acme', ['acme']],
+        ['customer: acme › case: 42', ['case']],
+        ['customer: contoso', ['contoso']],
+        ['', ['everywhere', 'support']],
+      ]);
+    });
+
+    it('puts case 9 before case 42', () => {
+      const cases = [at('42', '', CASE_42), at('9', '', ['case', '9'])];
+      expect(drawn(cases, 'metadata').map(([label]) => label)).toEqual(['case: 9', 'case: 42']);
+    });
+
+    it('makes one group without grouping, and none without a record', () => {
+      expect(drawn(records, 'none')).toEqual([['', ids(records)]]);
+      expect(drawn([], 'none')).toEqual([]);
+      expect(drawn([], 'scope')).toEqual([]);
+    });
+  });
+});

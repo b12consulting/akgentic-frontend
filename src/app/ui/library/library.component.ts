@@ -27,6 +27,17 @@ import {
   SHARED_OWNER,
   SkillSummary,
 } from '../../core/protocol/library.interface';
+import {
+  filterRecords,
+  groupRecords,
+  LibraryChoice,
+  LibraryFilters,
+  LibraryGrouping,
+  metadataChoices,
+  NO_FILTERS,
+  ownerChoices,
+  scopeChoices,
+} from '../../core/services/library/library-filters';
 import { searchMemories, searchSkills } from '../../core/services/library/library-search';
 import {
   LibraryList,
@@ -34,6 +45,7 @@ import {
   OpenedRecord,
 } from '../../core/services/library/library.service';
 import { ViewService } from '../console/view.service';
+import { LibraryFilterComponent, LibraryFilterOption } from './library-filter.component';
 import { LibraryFormTarget, LibraryRecordFormComponent } from './library-record-form.component';
 import { LibraryRecordMetaComponent } from './library-record-meta.component';
 
@@ -45,20 +57,26 @@ interface LibraryRow {
   readonly open: () => void;
 }
 
+interface LibraryRowGroup {
+  /** Empty for the records without the condition. */
+  readonly label: string;
+  readonly rows: readonly LibraryRow[];
+}
+
 interface LibraryTab {
   readonly kind: LibraryKind;
   readonly labelKey: string;
   readonly emptyKey: string;
   readonly state: 'loading' | 'error' | 'empty' | 'no-match' | 'rows';
-  readonly rows: readonly LibraryRow[];
+  readonly groups: readonly LibraryRowGroup[];
   readonly retry: () => void;
 }
 
-/** "Nothing here" and "nothing matches your search" are different answers. */
-function tabState(list: LibraryList<unknown>, rows: readonly unknown[]): LibraryTab['state'] {
+/** "Nothing here" and "nothing matches" are different answers. */
+function tabState(list: LibraryList<unknown>, groups: readonly unknown[]): LibraryTab['state'] {
   if (list.status !== 'ready') return list.status;
   if (list.records.length === 0) return 'empty';
-  return rows.length === 0 ? 'no-match' : 'rows';
+  return groups.length === 0 ? 'no-match' : 'rows';
 }
 
 /**
@@ -78,6 +96,7 @@ function tabState(list: LibraryList<unknown>, rows: readonly unknown[]): Library
     DialogModule,
     EmptyStateComponent,
     IconButtonComponent,
+    LibraryFilterComponent,
     LibraryRecordFormComponent,
     LibraryRecordMetaComponent,
     MarkdownModule,
@@ -97,6 +116,7 @@ export class LibraryComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly translate = inject(TranslateService);
+  private readonly languageChange = toSignal(this.translate.onLangChange);
 
   readonly currentUserId = toSignal(
     this.auth.currentUser$.pipe(map((user): string | null => user?.user_id ?? null)),
@@ -113,10 +133,54 @@ export class LibraryComponent implements OnInit {
   /** The type is the one `p-tabs` emits. */
   readonly activeTab = signal<string | number | undefined>('skills');
   readonly query = signal('');
+  readonly filters = signal(NO_FILTERS);
+  readonly grouping = signal<LibraryGrouping>('scope');
   /** What the form is open on, if it is. */
   readonly form = signal<LibraryFormTarget | null>(null);
 
   readonly tabs = computed<readonly LibraryTab[]>(() => [this.skillsTab(), this.memoriesTab()]);
+
+  readonly isFiltered = computed(() =>
+    Object.values(this.filters()).some((value) => value !== null),
+  );
+
+  /** The choices count every record of the open tab, whatever the search. */
+  private readonly openRecords = computed<readonly (SkillSummary | MemoryRecord)[]>(() =>
+    this.activeTab() === 'memories'
+      ? this.library.memories().records
+      : this.library.skills().records,
+  );
+
+  readonly ownerOptions = computed(() => {
+    const labels = {
+      personal: this.text('library.personal'),
+      shared: this.text('library.shared'),
+    };
+    return ownerChoices(this.openRecords()).map((choice) => ({
+      ...choice,
+      label: choice.value ? labels[choice.value] : this.text('library.filter.everyone'),
+    }));
+  });
+
+  readonly scopeOptions = computed(() =>
+    this.named(
+      scopeChoices(this.openRecords(), this.filters().scopeId),
+      this.text('library.filter.noScope'),
+    ),
+  );
+
+  readonly metadataOptions = computed(() =>
+    this.named(
+      metadataChoices(this.openRecords(), this.filters().metadata),
+      this.text('library.filter.noMetadata'),
+    ),
+  );
+
+  readonly groupingOptions = computed<LibraryFilterOption<LibraryGrouping>[]>(() => [
+    { value: 'scope', label: this.text('library.scope') },
+    { value: 'metadata', label: this.text('library.filter.metadata') },
+    { value: 'none', label: this.text('library.filter.noGroup') },
+  ]);
 
   ngOnInit(): void {
     this.library.load();
@@ -126,6 +190,19 @@ export class LibraryComponent implements OnInit {
     if (!visible) {
       this.library.close();
     }
+  }
+
+  openTab(tab: string | number | undefined): void {
+    this.activeTab.set(tab);
+    this.clearFilters();
+  }
+
+  setFilter(change: Partial<LibraryFilters>): void {
+    this.filters.update((filters) => ({ ...filters, ...change }));
+  }
+
+  clearFilters(): void {
+    this.filters.set(NO_FILTERS);
   }
 
   create(): void {
@@ -147,9 +224,11 @@ export class LibraryComponent implements OnInit {
     );
   }
 
+  /** A new record is shown, whatever hid it. An edit leaves the view as it was. */
   onSaved(target: LibraryFormTarget): void {
     if (!target.record) {
       this.query.set('');
+      this.clearFilters();
     }
     this.form.set(null);
   }
@@ -174,9 +253,33 @@ export class LibraryComponent implements OnInit {
     });
   }
 
+  /** Read in a `computed`, it follows the language, which the rail can change. */
+  private text(key: string): string {
+    this.languageChange();
+    return this.translate.instant(key);
+  }
+
+  /** Name the two choices that are not a value of a record. */
+  private named<V>(choices: LibraryChoice<V>[], none: string): LibraryFilterOption<V>[] {
+    const all = this.text('library.filter.all');
+    return choices.map((choice) => ({
+      ...choice,
+      label: choice.label || (choice.value === null ? all : none),
+    }));
+  }
+
+  private groups<T extends SkillSummary | MemoryRecord>(
+    found: readonly T[],
+    toRow: (record: T) => LibraryRow,
+  ): readonly LibraryRowGroup[] {
+    return groupRecords(filterRecords(found, this.filters()), this.grouping()).map(
+      ({ label, records }) => ({ label, rows: records.map(toRow) }),
+    );
+  }
+
   private skillsTab(): LibraryTab {
     const list = this.library.skills();
-    const rows = searchSkills(list.records, this.query()).map((record) => ({
+    const groups = this.groups(searchSkills(list.records, this.query()), (record) => ({
       record,
       title: record.name,
       detail: record.description,
@@ -186,15 +289,15 @@ export class LibraryComponent implements OnInit {
       kind: 'skills',
       labelKey: 'library.skills',
       emptyKey: 'library.emptySkills',
-      state: tabState(list, rows),
-      rows,
+      state: tabState(list, groups),
+      groups,
       retry: () => void this.library.loadSkills(),
     };
   }
 
   private memoriesTab(): LibraryTab {
     const list = this.library.memories();
-    const rows = searchMemories(list.records, this.query()).map((record) => ({
+    const groups = this.groups(searchMemories(list.records, this.query()), (record) => ({
       record,
       title: record.text,
       detail: record.tag,
@@ -204,8 +307,8 @@ export class LibraryComponent implements OnInit {
       kind: 'memories',
       labelKey: 'library.memories',
       emptyKey: 'library.emptyMemories',
-      state: tabState(list, rows),
-      rows,
+      state: tabState(list, groups),
+      groups,
       retry: () => void this.library.loadMemories(),
     };
   }
