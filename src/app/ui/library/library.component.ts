@@ -279,7 +279,9 @@ export class LibraryComponent implements OnInit {
 
   restoreVersion({ kind, record }: OpenedRecord, version: number): Promise<void> {
     return this.once(async () => {
-      if (await this.restore(kind, record, version)) {
+      const restored = await this.restore(kind, record, version);
+      // The user may have opened another record meanwhile.
+      if (restored && this.openedId() === record.id) {
         this.view.set('text');
       }
       this.recoverFocus('detail');
@@ -331,14 +333,14 @@ export class LibraryComponent implements OnInit {
   }
 
   /**
-   * The shared skill is read before anything is deleted: if it is gone, the
-   * personal version is the only copy left.
+   * The shared skill is read before anything is deleted: if it is gone, or now has
+   * another name or other conditions, the personal version is the only copy left.
    */
   private async returnToShared(record: SkillSummary, shared: SkillSummary): Promise<void> {
     const current = await this.library.reload('skills', shared.id).catch(() => undefined);
-    if (!current) {
+    if (!current || !newerShared(record, [current])) {
       this.tell({
-        key: current === null ? 'library.outdated.gone' : 'library.outdated.unreadable',
+        key: current === undefined ? 'library.outdated.unreadable' : 'library.outdated.gone',
       });
       return;
     }

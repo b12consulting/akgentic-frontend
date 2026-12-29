@@ -908,6 +908,23 @@ describe('LibraryComponent', () => {
       expect(versions()).toEqual([]);
     });
 
+    it('leaves the versions of another record open when a restore ends late', async () => {
+      const other = makeSkill({ id: 'other', name: 'Other', version: 2 });
+      api.listSkills.and.resolveTo([CURRENT, other]);
+      let answer!: (skill: SkillRecord) => void;
+      api.restore.and.returnValue(new Promise<never>((resolve) => (answer = resolve as never)));
+      await openVersions();
+      await restore();
+      api.get.and.resolveTo(other);
+      await click(rows().find((row) => row.textContent!.includes('Other'))!);
+      await click(control('versions'));
+
+      answer(makeSkill({ version: 5 }));
+      await settle();
+      expect(title().textContent!.trim()).toBe('Other');
+      expect(versions().length).toBe(2);
+    });
+
     it('reads everything again on a 409, and sends nothing until the next click', async () => {
       api.restore.and.rejectWith(new HttpError('m', 409, {}));
       await openVersions();
@@ -1138,8 +1155,10 @@ describe('LibraryComponent', () => {
     /** The deferred block and the shared skill arrive after the click. */
     async function compare(): Promise<void> {
       await click(control('compare'));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      await settle();
+      while (!detail()!.querySelector('nu-monaco-diff-editor, [role="alert"]')) {
+        await new Promise((resolve) => setTimeout(resolve));
+        await settle();
+      }
     }
 
     it('warns on the row and in the detail of the personal version only', async () => {
@@ -1221,6 +1240,22 @@ describe('LibraryComponent', () => {
       expect(detail()!.textContent).toContain('my text');
       expect(rows().length).toBe(1);
     });
+
+    const moved: [string, Partial<SkillRecord>][] = [
+      ['another name', { name: 'Renamed' }],
+      ['other conditions', { scope: { scope_id: 'billing', metadata: [] } }],
+    ];
+    for (const [name, change] of moved) {
+      it(`deletes nothing when the shared skill now has ${name}`, async () => {
+        shared = () => Promise.resolve({ ...SHARED, ...change, version: 4 });
+        await openMine();
+        await confirmReturn();
+
+        expect(api.delete).not.toHaveBeenCalled();
+        expect(told()).toEqual(refused('library.outdated.gone'));
+        expect(detail()!.textContent).toContain('my text');
+      });
+    }
 
     it('deletes nothing when the shared skill cannot be read', async () => {
       shared = () => Promise.reject(new Error('down'));
