@@ -10,6 +10,7 @@ import { ContextService } from '../../../core/platform/context/context.service';
 import { TeamContext } from '../../../core/platform/context/team.interface';
 import { TeamCreationLauncher } from '../team-creation-launcher.service';
 import { TeamCreationService } from '../../../core/services/home/team-creation/team-creation.service';
+import { LibraryAvailabilityService } from '../../../core/services/library/library-availability.service';
 import { ViewService } from '../view.service';
 import {
   provideTranslateTesting,
@@ -54,6 +55,8 @@ describe('ConsoleRailComponent', () => {
   let currentProcessId$: BehaviorSubject<string>;
   let events$: Subject<NavigationEnd>;
   let isRailCollapsed$: BehaviorSubject<boolean>;
+  let libraryAvailable$: BehaviorSubject<boolean>;
+  let checkLibrary: jasmine.Spy;
 
   let contextSpy: jasmine.SpyObj<ContextService>;
   let routerStub: { url: string; events: Subject<NavigationEnd>; navigate: jasmine.Spy };
@@ -87,6 +90,10 @@ describe('ConsoleRailComponent', () => {
         { provide: ViewService, useValue: viewStub },
         { provide: ConfigService, useValue: configStub },
         {
+          provide: LibraryAvailabilityService,
+          useValue: { available$: libraryAvailable$, check: checkLibrary },
+        },
+        {
           provide: AuthService,
           useValue: {
             currentUser$: new BehaviorSubject({ user_id: 'u-1', name: 'Nadia' }),
@@ -108,6 +115,8 @@ describe('ConsoleRailComponent', () => {
     currentProcessId$ = new BehaviorSubject<string>('');
     events$ = new Subject<NavigationEnd>();
     isRailCollapsed$ = new BehaviorSubject<boolean>(false);
+    libraryAvailable$ = new BehaviorSubject<boolean>(false);
+    checkLibrary = jasmine.createSpy('check').and.resolveTo(false);
     configStub = { hideHome: false, brandLogo: null };
 
     contextSpy = jasmine.createSpyObj<ContextService>(
@@ -183,6 +192,48 @@ describe('ConsoleRailComponent', () => {
     // And nothing is left listening for one.
     events$.next(new NavigationEnd(2, '/process/team-5', '/process/team-5'));
     expect(contextSpy.ensureTeamsLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('seeds on a direct visit to the library, which has no other seeder', async () => {
+    await render('/');
+    events$.next(new NavigationEnd(1, '/library', '/library'));
+    expect(contextSpy.ensureTeamsLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  it('seeds when it mounts on the library', async () => {
+    await render('/library');
+    expect(contextSpy.ensureTeamsLoaded).toHaveBeenCalledTimes(1);
+  });
+
+  // --- The library entry --------------------------------------------------
+
+  // The service answers "available" for a success and for any failure but a
+  // 404; its own spec holds those cases. The rail follows the answer.
+  it('asks for the library, and shows its entry only once it is available', async () => {
+    await render('/');
+    expect(checkLibrary).toHaveBeenCalledTimes(1);
+    expect(q('[data-test="library-entry"]')).toBeNull();
+
+    libraryAvailable$.next(true);
+    fixture.detectChanges();
+    expect(textOf('[data-test="library-entry"]')).toBe('rail.library');
+
+    q('[data-test="library-entry"]').nativeElement.click();
+    expect(routerStub.navigate).toHaveBeenCalledOnceWith(['/library']);
+  });
+
+  it('shows the library entry on a hideHome deployment too', async () => {
+    configStub.hideHome = true;
+    libraryAvailable$.next(true);
+    await render();
+
+    expect(qa('.rail__nav-row').length).toBe(1);
+    expect(q('[data-test="library-entry"]')).not.toBeNull();
+  });
+
+  it('still labels its own search box for the teams', async () => {
+    await render();
+    expect(q('app-search-box input').nativeElement.getAttribute('aria-label')).toBe('rail.search');
   });
 
   // --- The list ---------------------------------------------------------

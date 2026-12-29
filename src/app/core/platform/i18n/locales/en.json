@@ -199,6 +199,7 @@
   "title": {
     "home": "Home",
     "process": "Conversation",
+    "library": "Skills and memories",
     "login": "Sign in"
   },
   "visualization": {
@@ -325,10 +326,29 @@
     "emptyDesc": "Create an agent team to start a conversation.",
     "loading": "Loading teams…",
     "allTeams": "All teams",
+    "library": "Skills and memories",
     "rowMenu": "Team actions",
     "openInList": "Open in teams list",
     "account": "Account",
     "anonymous": "Anonymous"
+  },
+  "library": {
+    "skills": "Skills",
+    "memories": "Memories",
+    "memory": "Memory",
+    "search": "Search skills and memories",
+    "loading": "Loading…",
+    "error": "The list could not be loaded",
+    "retry": "Try again",
+    "emptySkills": "No skills yet",
+    "emptyMemories": "No memories yet",
+    "noMatch": "Nothing matches your search",
+    "detailError": "The content of this skill could not be loaded.",
+    "personal": "Personal",
+    "shared": "Shared",
+    "everywhere": "Applies everywhere",
+    "scope": "Scope",
+    "you": "You"
   },
   "inspector": {
     "trace": {

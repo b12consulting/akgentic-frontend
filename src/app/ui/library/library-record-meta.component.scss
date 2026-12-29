@@ -1,0 +1,22 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-family: var(--akg-font-ui);
+  font-size: var(--akg-font-size-meta);
+  color: var(--akg-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.meta__chip {
+  padding: 2px 9px;
+  border-radius: var(--akg-pill-radius);
+  background: var(--akg-status-neutral-bg);
+  color: var(--akg-status-neutral-fg);
+}
+
+.meta__chip--shared {
+  background: var(--akg-status-live-bg);
+  color: var(--akg-status-live-fg);
+}

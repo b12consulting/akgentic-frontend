@@ -199,6 +199,7 @@
   "title": {
     "home": "Accueil",
     "process": "Conversation",
+    "library": "Compétences et mémoires",
     "login": "Connexion"
   },
   "visualization": {
@@ -325,10 +326,29 @@
     "emptyDesc": "Créez une équipe d'agents pour démarrer une conversation.",
     "loading": "Chargement des équipes…",
     "allTeams": "Toutes les équipes",
+    "library": "Compétences et mémoires",
     "rowMenu": "Actions sur l'équipe",
     "openInList": "Ouvrir dans la liste des équipes",
     "account": "Compte",
     "anonymous": "Anonyme"
+  },
+  "library": {
+    "skills": "Compétences",
+    "memories": "Mémoires",
+    "memory": "Mémoire",
+    "search": "Rechercher des compétences et des mémoires",
+    "loading": "Chargement…",
+    "error": "La liste n'a pas pu être chargée",
+    "retry": "Réessayer",
+    "emptySkills": "Aucune compétence pour l'instant",
+    "emptyMemories": "Aucune mémoire pour l'instant",
+    "noMatch": "Aucun résultat pour votre recherche",
+    "detailError": "Le contenu de cette compétence n'a pas pu être chargé.",
+    "personal": "Personnelle",
+    "shared": "Partagée",
+    "everywhere": "S'applique partout",
+    "scope": "Portée",
+    "you": "Vous"
   },
   "inspector": {
     "trace": {
