@@ -671,6 +671,18 @@ describe('LibraryComponent', () => {
         expect(titles()).toEqual(['Shorter']);
       });
 
+      it('has its own tint when active', async () => {
+        await choose('scope', 'support');
+        await choose('metadata', 'library.filter.noMetadata');
+        await choose('tag', 'billing');
+        const tints = Array.from(
+          host().querySelectorAll('app-library-filter'),
+          (el) => getComputedStyle(el).backgroundColor,
+        );
+        // Scope, metadata, tag, and "Group by", which has none.
+        expect(new Set(tints).size).toBe(4);
+      });
+
       it('is cleared by a change of tab', async () => {
         await choose('tag', 'style');
         await openTab(0);
