@@ -32,6 +32,11 @@
   color: var(--akg-attention-fg);
 }
 
+:host(.chosen[data-filter="tag"]) {
+  background: var(--akg-status-neutral-bg);
+  color: var(--akg-status-neutral-fg);
+}
+
 .label {
   flex: 0 0 auto;
   padding-left: 11px;

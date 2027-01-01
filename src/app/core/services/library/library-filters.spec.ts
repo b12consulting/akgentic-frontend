@@ -3,10 +3,12 @@ import { LibraryScope, MemoryRecord, SHARED_OWNER } from '../../protocol/library
 import {
   filterRecords,
   groupRecords,
+  LibraryFilters,
   metadataChoices,
   NO_FILTERS,
   ownerChoices,
   scopeChoices,
+  tagChoices,
 } from './library-filters';
 
 type Pair = [key: string, value: string];
@@ -16,6 +18,9 @@ const path = (...pairs: Pair[]): LibraryScope['metadata'] =>
 
 const at = (id: string, scope_id: string, ...pairs: Pair[]): MemoryRecord =>
   makeMemory({ id, scope: { scope_id, metadata: path(...pairs) } });
+
+const tagged = (id: string, tag: string | null, scope_id = ''): MemoryRecord =>
+  makeMemory({ id, tag, scope: { scope_id, metadata: [] } });
 
 const ids = (records: readonly { id: string }[]): string[] => records.map(({ id }) => id);
 
@@ -77,8 +82,27 @@ describe('library filters', () => {
       expect(filterRecords([forged], { ...NO_FILTERS, metadata })).toEqual([]);
     });
 
+    it('keeps one exact tag, or the records without any, in one scope or in all', () => {
+      const memories = [
+        tagged('1', 'style'),
+        tagged('2', 'styles'),
+        tagged('3', null),
+        tagged('4', 'style', 'support'),
+      ];
+      const keep = (filters: Partial<LibraryFilters>): string[] =>
+        ids(filterRecords(memories, { ...NO_FILTERS, ...filters }));
+      expect(keep({ tag: 'style' })).toEqual(['1', '4']);
+      expect(keep({ tag: '' })).toEqual(['3']);
+      expect(keep({ tag: 'style', scopeId: 'support' })).toEqual(['4']);
+    });
+
     it('combines the filters', () => {
-      const filters = { owner: 'personal', scopeId: 'support', metadata: path(ACME) } as const;
+      const filters = {
+        owner: 'personal',
+        scopeId: 'support',
+        metadata: path(ACME),
+        tag: null,
+      } as const;
       expect(ids(filterRecords(records, filters))).toEqual(['case']);
       expect(filterRecords(records, { ...filters, owner: 'shared' })).toEqual([]);
     });
@@ -106,6 +130,17 @@ describe('library filters', () => {
         ['ACME', 1],
         ['case 9', 1],
         ['case 42', 1],
+        ['', 1],
+      ]);
+    });
+
+    it('offers all, each tag once, then no tag', () => {
+      const memories = [tagged('1', 'style'), tagged('2', null), tagged('3', 'billing')];
+      const choices = tagChoices([...memories, tagged('4', 'style')], null);
+      expect(choices.map(({ value, count }) => [value, count])).toEqual([
+        [null, 4],
+        ['billing', 1],
+        ['style', 2],
         ['', 1],
       ]);
     });
@@ -148,6 +183,11 @@ describe('library filters', () => {
         ['gone', 0],
         ['', 0],
       ]);
+      expect(drawn(tagChoices([tagged('1', null)], 'gone'))).toEqual([
+        ['', 1],
+        ['gone', 0],
+        ['', 1],
+      ]);
       expect(drawn(metadataChoices([], path(ACME)))).toEqual([
         ['', 0],
         ['customer: acme', 0],
@@ -158,6 +198,8 @@ describe('library filters', () => {
     it('does not repeat a chosen value', () => {
       expect(scopeChoices(records, 'support').length).toBe(3);
       expect(scopeChoices(records, '').length).toBe(3);
+      expect(tagChoices([tagged('1', 'style')], 'style').length).toBe(3);
+      expect(tagChoices([tagged('1', 'style')], '').length).toBe(3);
       expect(metadataChoices(records, path(ACME)).length).toBe(7);
       expect(metadataChoices(records, []).length).toBe(7);
     });

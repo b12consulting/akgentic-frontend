@@ -24,7 +24,7 @@ export interface LibraryFilterOption<V> {
 })
 export class LibraryFilterComponent<V> {
   /** Unique on the page: the ids and the tint come from it. */
-  readonly name = input.required<'owner' | 'scope' | 'metadata' | 'grouping'>();
+  readonly name = input.required<'owner' | 'scope' | 'metadata' | 'tag' | 'grouping'>();
   readonly labelKey = input.required<string>();
   /** Not `readonly`: `p-select` refuses it. */
   readonly options = input.required<LibraryFilterOption<V>[]>();

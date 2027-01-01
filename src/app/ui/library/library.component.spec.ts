@@ -631,7 +631,68 @@ describe('LibraryComponent', () => {
       await render();
       expect(filterNames()).toEqual(['owner', 'scope', 'metadata', 'grouping']);
       await openTab(1);
-      expect(filterNames()).toEqual(['scope', 'metadata', 'grouping']);
+      expect(filterNames()).toEqual(['scope', 'metadata', 'tag', 'grouping']);
+    });
+
+    describe('by tag', () => {
+      beforeEach(async () => {
+        api.listMemories.and.resolveTo([
+          makeMemory({ id: 'm1', text: 'English', tag: 'style' }),
+          makeMemory({ id: 'm2', text: 'Short', tag: 'style' }),
+          makeMemory({ id: 'm3', text: 'Case', tag: 'billing', scope: at('support') }),
+          makeMemory({ id: 'm4', text: 'Shorter' }),
+        ]);
+        await render();
+        await openTab(1);
+      });
+
+      it('combines with the search, and is cleared with the other filters', async () => {
+        await search('short');
+        await choose('tag', 'style');
+        expect(titles()).toEqual(['Short']);
+        await click(filter('tag'));
+        expect(optionTexts('tag')).toEqual([
+          ['library.filter.all', '4'],
+          ['billing', '1'],
+          ['style', '2'],
+          ['library.filter.noTag', '1'],
+        ]);
+        await click(filter('tag'));
+
+        await click(control('clear-filters'));
+        expect(titles()).toEqual(['Short', 'Shorter']);
+        expect(chosen('tag')).toBe('library.filter.all');
+        expect(control('clear-filters')).toBeNull();
+        expect(api.listMemories).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the memories without a tag', async () => {
+        await choose('tag', 'library.filter.noTag');
+        expect(titles()).toEqual(['Shorter']);
+      });
+
+      it('is cleared by a change of tab', async () => {
+        await choose('tag', 'style');
+        await openTab(0);
+        expect(control('clear-filters')).toBeNull();
+        expect(rows().length).toBe(4);
+        await openTab(1);
+        expect(chosen('tag')).toBe('library.filter.all');
+        expect(rows().length).toBe(4);
+      });
+
+      it('stays on a tag whose last memory was deleted', async () => {
+        api.delete.and.resolveTo();
+        await choose('tag', 'billing');
+        await click(rows()[0]);
+        await click(control('delete'));
+        await click(confirmButton('accept'));
+
+        expect(emptyTitle()).toBe('library.noMatch');
+        expect(chosen('tag')).toBe('billing');
+        await click(filter('tag'));
+        expect(optionTexts('tag')).toContain(['billing', '0']);
+      });
     });
 
     async function expectAnEmptyChoice(): Promise<void> {
@@ -722,6 +783,7 @@ describe('LibraryComponent', () => {
       makeMemory({
         id: 'scoped',
         text: 'Short too',
+        tag: 'style',
         scope: { scope_id: 'support', metadata: [] },
       }),
     ]);
@@ -733,6 +795,7 @@ describe('LibraryComponent', () => {
     await search('short');
     await choose('grouping', 'library.filter.metadata');
     await choose('scope', 'support');
+    await choose('tag', 'style');
     expect(titles()).toEqual(['Short too']);
     await click(control('create'));
     await type(field('text'), 'Created');
@@ -745,6 +808,7 @@ describe('LibraryComponent', () => {
       ['library.filter.noMetadata', '3', 'Short too', 'Created', 'Prefers short answers'],
     ]);
     expect(chosen('scope')).toBe('library.filter.all');
+    expect(chosen('tag')).toBe('library.filter.all');
     expect(host().querySelector<HTMLInputElement>('app-search-box input')!.value).toBe('');
     expect(api.listMemories).toHaveBeenCalledTimes(1);
   });
@@ -1126,6 +1190,11 @@ describe('LibraryComponent', () => {
         ['library.filter.all', '1'],
         ['library.filter.noScope', '1'],
       ]);
+      await click(filter('tag'));
+      expect(optionTexts('tag')).toEqual([
+        ['library.filter.all', '1'],
+        ['library.filter.noTag', '1'],
+      ]);
     });
 
     it('restores one into the list, and clears what would hide it', async () => {
@@ -1133,6 +1202,8 @@ describe('LibraryComponent', () => {
       await open([makeMemory(), DELETED, LAST]);
       await choose('grouping', 'library.filter.noGroup');
       await choose('scope', 'library.filter.noScope');
+      await choose('tag', 'library.filter.noTag');
+      expect(deletedTexts()).toEqual(['Gone last', 'Gone']);
       await search('short');
       unfold();
       await use(action('restore-deleted', 1));
@@ -1145,6 +1216,7 @@ describe('LibraryComponent', () => {
       expect(titles().sort()).toEqual(['Gone', 'Prefers short answers']);
       expect(deletedTexts()).toEqual(['Gone last']);
       expect(chosen('scope')).toBe('library.filter.all');
+      expect(chosen('tag')).toBe('library.filter.all');
       expect(chosen('grouping')).toBe('library.filter.noGroup');
       expect(document.activeElement).toBe(section()!.querySelector('summary'));
     });

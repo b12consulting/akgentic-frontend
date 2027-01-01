@@ -68,6 +68,15 @@
       [value]="filters().metadata"
       (valueChange)="setFilter({ metadata: $event })"
     />
+    @if (activeTab() === "memories") {
+      <app-library-filter
+        name="tag"
+        labelKey="library.filter.tag"
+        [options]="tagOptions()"
+        [value]="filters().tag"
+        (valueChange)="setFilter({ tag: $event })"
+      />
+    }
     @if (isFiltered()) {
       <!-- The button goes away once used, so the focus moves to a filter. -->
       <button

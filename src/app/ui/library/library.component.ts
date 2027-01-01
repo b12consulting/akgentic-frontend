@@ -45,6 +45,7 @@ import {
   NO_FILTERS,
   ownerChoices,
   scopeChoices,
+  tagChoices,
 } from '../../core/services/library/library-filters';
 import { searchMemories, searchSkills } from '../../core/services/library/library-search';
 import { newerShared } from '../../core/services/library/library-shared';
@@ -216,6 +217,14 @@ export class LibraryComponent implements OnInit {
     this.named(
       metadataChoices(this.openRecords(), this.filters().metadata),
       this.text('library.filter.noMetadata'),
+    ),
+  );
+
+  /** Of the memories only: a skill has no tag. */
+  readonly tagOptions = computed(() =>
+    this.named(
+      tagChoices(this.library.memories().records, this.filters().tag),
+      this.text('library.filter.noTag'),
     ),
   );
 
