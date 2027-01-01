@@ -1,0 +1,144 @@
+<button
+  #importButton
+  pButton
+  type="button"
+  size="small"
+  severity="secondary"
+  [outlined]="true"
+  [label]="'library.import.action' | translate"
+  (click)="open()"
+  data-test="import"
+></button>
+<button
+  pButton
+  type="button"
+  size="small"
+  severity="secondary"
+  [outlined]="true"
+  [label]="'library.export.action' | translate"
+  (click)="exportSkills()"
+  data-test="export"
+></button>
+
+@if (importing()) {
+  <!-- `closable` off also removes Escape and the click outside. -->
+  <p-dialog
+    [visible]="true"
+    [modal]="true"
+    [draggable]="false"
+    [closable]="false"
+    [header]="'library.import.title' | translate"
+    [style]="{ width: 'min(560px, 90vw)' }"
+  >
+    <div class="transfer">
+      @if (result(); as result) {
+        <!-- Takes the focus, since the button in use goes away. -->
+        <p #summary class="transfer__summary" tabindex="-1" data-test="import-summary">
+          @if (result.imported.length || result.skipped.length) {
+            {{
+              "library.import.summary"
+                | translate
+                  : { imported: result.imported.length, skipped: result.skipped.length }
+            }}
+          } @else {
+            {{ "library.import.none" | translate }}
+          }
+        </p>
+        @if (result.imported.length) {
+          <h3 class="transfer__heading">{{ "library.import.imported" | translate }}</h3>
+          <ul class="transfer__list" data-test="imported">
+            @for (name of result.imported; track $index) {
+              <li>{{ name }}</li>
+            }
+          </ul>
+        }
+        @if (result.skipped.length) {
+          <h3 class="transfer__heading">{{ "library.import.skipped" | translate }}</h3>
+          <ul class="transfer__list" data-test="skipped">
+            @for (skill of result.skipped; track $index) {
+              <li>
+                {{ skill.name }}
+                <span class="transfer__reason">{{ skill.reason }}</span>
+              </li>
+            }
+          </ul>
+        }
+        <div class="transfer__actions">
+          <button
+            pButton
+            type="button"
+            size="small"
+            [label]="'library.import.close' | translate"
+            (click)="close()"
+            data-test="import-close"
+          ></button>
+        </div>
+      } @else {
+        <ul class="transfer__list" data-test="import-notes">
+          <li>{{ (share() ? "library.import.toAll" : "library.import.toYou") | translate }}</li>
+          <li>{{ "library.import.skips" | translate }}</li>
+          <li>{{ "library.import.hides" | translate }}</li>
+        </ul>
+        <fieldset class="transfer__fields" [disabled]="busy()">
+          <label for="library-import-file">{{ "library.import.file" | translate }}</label>
+          <!-- Emptied first: choosing the same file again fires no `change`. -->
+          <input
+            #fileInput
+            id="library-import-file"
+            type="file"
+            (click)="fileInput.value = ''; choose(null)"
+            (change)="choose(fileInput.files?.item(0) ?? null)"
+          />
+          @if (isAdmin()) {
+            <label class="transfer__share">
+              <input
+                #shareBox
+                type="checkbox"
+                [checked]="share()"
+                (change)="share.set(shareBox.checked)"
+                data-test="import-share"
+              />
+              {{ "library.form.share" | translate }}
+            </label>
+          }
+        </fieldset>
+        @if (isEmpty()) {
+          <p class="transfer__error" role="alert" data-test="import-empty">
+            {{ "library.import.empty" | translate }}
+          </p>
+        }
+        @if (failure(); as failure) {
+          <!-- The server's text may quote the file. -->
+          <p class="transfer__error" role="alert" data-test="import-failure">
+            @if ("text" in failure) {
+              {{ failure.text }}
+            } @else {
+              {{ failure.key | translate }}
+            }
+          </p>
+        }
+        <div class="transfer__actions">
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="secondary"
+            [label]="'common.cancel' | translate"
+            [disabled]="busy()"
+            (click)="close()"
+            data-test="import-cancel"
+          ></button>
+          <button
+            pButton
+            type="button"
+            size="small"
+            [label]="'library.import.action' | translate"
+            [disabled]="!file() || isEmpty()"
+            (click)="importSkills()"
+            data-test="import-confirm"
+          ></button>
+        </div>
+      }
+    </div>
+  </p-dialog>
+}

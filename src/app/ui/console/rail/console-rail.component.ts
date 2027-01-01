@@ -20,6 +20,7 @@ import { IconButtonComponent } from '../../../core/components/primitives/icon-bu
 import { RailFooterComponent } from './rail-footer.component';
 import { SearchBoxComponent } from '../../../core/components/primitives/search-box/search-box.component';
 import { RailTeamRowComponent } from './rail-team-row.component';
+import { LibraryAvailabilityService } from '../../../core/services/library/library-availability.service';
 import { railGroups, RailTeamGroup } from '../../../core/services/console/rail/rail-teams.selector';
 
 /**
@@ -156,6 +157,12 @@ export class ConsoleRailComponent implements OnInit {
    */
   readonly showAllTeams: boolean = !inject(ConfigService).hideHome;
 
+  private readonly libraryAvailability = inject(LibraryAvailabilityService);
+
+  /** Whether the rail offers the library page: not before the server answered,
+   *  and not on a server without one. */
+  readonly showLibrary$: Observable<boolean> = this.libraryAvailability.available$;
+
   /**
    * What is typed into the search box.
    *
@@ -257,8 +264,8 @@ export class ConsoleRailComponent implements OnInit {
    * that is the rail's, and the user's restored filter would silently vanish
    * from a table still showing it in the filter bar.
    *
-   * `/process/:id` has no such seeder, which is exactly why the rail needs one
-   * there and only there. `ensureTeamsLoaded` adds a second guard of its own
+   * `/process/:id` and `/library` have no such seeder, which is exactly why the
+   * rail needs one there and only there. `ensureTeamsLoaded` adds a second guard of its own
    * (in flight, or already populated), so the two rules are belt and braces
    * rather than one rule written twice.
    *
@@ -267,7 +274,9 @@ export class ConsoleRailComponent implements OnInit {
    * otherwise wait for a `NavigationEnd` that has already been and gone.
    */
   ngOnInit(): void {
-    if (this.isProcessUrl(this.router.url)) {
+    void this.libraryAvailability.check();
+
+    if (this.needsTeams(this.router.url)) {
       void this.contextService.ensureTeamsLoaded();
       return;
     }
@@ -279,14 +288,15 @@ export class ConsoleRailComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((event) => {
-        if (this.isProcessUrl(event.urlAfterRedirects)) {
+        if (this.needsTeams(event.urlAfterRedirects)) {
           void this.contextService.ensureTeamsLoaded();
         }
       });
   }
 
-  private isProcessUrl(url: string): boolean {
-    return url.startsWith('/process/');
+  /** The pages that do not load the teams themselves. */
+  private needsTeams(url: string): boolean {
+    return url.startsWith('/process/') || url.startsWith('/library');
   }
 
   onQueryChange(query: string): void {
@@ -339,6 +349,10 @@ export class ConsoleRailComponent implements OnInit {
   /** Open a team. A route change, exactly as the table's row click is. */
   onSelect(teamId: string): void {
     void this.router.navigate(['/process', teamId]);
+  }
+
+  onLibrary(): void {
+    void this.router.navigate(['/library']);
   }
 
   /** "Open in teams list" — the escape hatch to everything the rail drops. */

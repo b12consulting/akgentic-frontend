@@ -3,8 +3,11 @@
     "cancel": "Cancel",
     "copiedToClipboard": "Content copied to the clipboard",
     "create": "Create",
+    "delete": "Delete",
+    "edit": "Edit",
     "next": "Next",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "save": "Save"
   },
   "home": {
     "teamType": "Team type",
@@ -199,6 +202,7 @@
   "title": {
     "home": "Home",
     "process": "Conversation",
+    "library": "Skills and memories",
     "login": "Sign in"
   },
   "visualization": {
@@ -325,10 +329,124 @@
     "emptyDesc": "Create an agent team to start a conversation.",
     "loading": "Loading teams…",
     "allTeams": "All teams",
+    "library": "Skills and memories",
     "rowMenu": "Team actions",
     "openInList": "Open in teams list",
     "account": "Account",
     "anonymous": "Anonymous"
+  },
+  "library": {
+    "skills": "Skills",
+    "memories": "Memories",
+    "memory": "Memory",
+    "search": "Search this list",
+    "loading": "Loading…",
+    "error": "The list could not be loaded",
+    "retry": "Try again",
+    "emptySkills": "No skills yet",
+    "emptyMemories": "No memories yet",
+    "noMatch": "Nothing matches your search or filters",
+    "detailError": "The content of this skill could not be loaded.",
+    "personal": "Personal",
+    "shared": "Shared",
+    "everywhere": "All teams",
+    "scope": "Scope",
+    "you": "You",
+    "newSkill": "New skill",
+    "newMemory": "New memory",
+    "editSkill": "Edit the skill",
+    "editMemory": "Edit the memory",
+    "filter": {
+      "owner": "Who",
+      "everyone": "All",
+      "metadata": "Metadata",
+      "tag": "Tag",
+      "all": "All",
+      "noScope": "No scope",
+      "noMetadata": "No metadata",
+      "noTag": "No tag",
+      "clear": "Clear filters",
+      "groupBy": "Group by",
+      "noGroup": "Nothing",
+      "find": "Find a value",
+      "noChoice": "No value matches"
+    },
+    "form": {
+      "name": "Name",
+      "description": "Description",
+      "content": "Content",
+      "text": "Text",
+      "tag": "Tag (optional)",
+      "size": "{{ size }} / {{ max }} characters",
+      "tooLong": "Too long: {{ size }} / {{ max }} characters",
+      "share": "Share with all users",
+      "shareBlocked": "A skill with a metadata condition cannot be shared.",
+      "conditions": "Where it applies",
+      "conditionsHint": "With no condition, it applies everywhere. Values must match exactly, case included.",
+      "scopeId": "Scope (optional)",
+      "metadataOrder": "Order the metadata from the most general to the most precise. The same keys in another order are another condition.",
+      "metadataKey": "Metadata key",
+      "metadataValue": "Value",
+      "metadataIncomplete": "Give both a key and a value.",
+      "metadataBlocked": "A shared skill cannot have a metadata condition.",
+      "addMetadata": "Add metadata",
+      "removeMetadata": "Remove this metadata",
+      "conflict": "This record changed since you opened it.",
+      "reload": "Reload it and lose what I typed",
+      "reloadFailed": "The record could not be reloaded.",
+      "forbidden": "You do not have the right to do this.",
+      "gone": "This record no longer exists.",
+      "deletedByAgent": "An agent deleted this memory. You can restore it from the “Deleted by an agent” section, below the memories.",
+      "failed": "The record could not be saved."
+    },
+    "delete": {
+      "title": "Delete for good?",
+      "message": "This is final. All versions are deleted.",
+      "sharedMessage": "This is final. All versions are deleted, and all users lose this skill."
+    },
+    "restore": "Restore",
+    "restoreFailed": "The record could not be restored.",
+    "versions": {
+      "title": "Versions",
+      "number": "Version {{ number }}",
+      "error": "The versions could not be loaded."
+    },
+    "deleted": {
+      "title": "Deleted by an agent",
+      "forGood": "Delete for good"
+    },
+    "outdated": {
+      "warning": "The shared skill has changed since your version.",
+      "compare": "Compare",
+      "legend": "Removed lines are yours, added lines are shared.",
+      "error": "The comparison could not be loaded.",
+      "return": "Return to the shared skill",
+      "returnMessage": "This is final. Your version of this skill and all its versions are deleted.",
+      "gone": "There is no longer a shared skill with this name and these conditions. Your version is kept.",
+      "unreadable": "The shared skill could not be read. Your version is kept."
+    },
+    "export": {
+      "action": "Export",
+      "incomplete": "The skills with a metadata condition are not in the file.",
+      "failed": "The skills could not be exported."
+    },
+    "import": {
+      "action": "Import",
+      "title": "Import skills",
+      "toYou": "The skills are imported for you only.",
+      "toAll": "The skills are imported for all users.",
+      "skips": "A skill that already exists with the same name and conditions is skipped, never replaced.",
+      "hides": "An imported skill can hide another one with the same name from the agents.",
+      "file": "File",
+      "empty": "This file is empty.",
+      "tooBig": "The file is too big.",
+      "failed": "The import failed. Some skills may have been imported. If you import the file again, those are skipped.",
+      "summary": "Imported: {{ imported }}. Skipped: {{ skipped }}.",
+      "none": "The file has no skills.",
+      "imported": "Imported",
+      "skipped": "Skipped",
+      "close": "Close"
+    }
   },
   "inspector": {
     "trace": {

@@ -1,0 +1,81 @@
+.record-form,
+.record-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-form__fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.record-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.record-form__heading {
+  margin: 4px 0 0;
+  font-size: var(--akg-font-size-body);
+  font-weight: 500;
+}
+
+.record-form__hint {
+  margin: 0;
+  font-size: var(--akg-font-size-control);
+  color: var(--akg-text-muted);
+}
+
+.record-form__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.record-form__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.record-form__share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    accent-color: var(--akg-accent-fg);
+  }
+}
+
+.record-form__error {
+  margin: 0;
+  color: var(--akg-danger-fg);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.record-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.record-form__reload {
+  margin-right: auto;
+}

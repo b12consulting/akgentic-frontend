@@ -28,6 +28,9 @@ export class SearchBoxComponent {
   /** What is in the box. One-way in; the parent owns the value. */
   @Input() value = '';
 
+  /** i18n key of the placeholder and the accessible name. */
+  @Input() labelKey = 'rail.search';
+
   @Output() valueChange = new EventEmitter<string>();
 
   /**

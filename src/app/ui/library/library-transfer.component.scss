@@ -1,0 +1,82 @@
+// The two buttons follow the toolbar's layout.
+:host {
+  display: contents;
+}
+
+.transfer,
+.transfer__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.transfer__fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.transfer__fields ::file-selector-button {
+  margin-right: 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--akg-control-border);
+  border-radius: var(--akg-control-radius);
+  background: var(--akg-control-bg);
+  font: inherit;
+  color: var(--akg-control-fg);
+}
+
+.transfer__fields input[type="file"] {
+  font: inherit;
+}
+
+.transfer__share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    accent-color: var(--akg-accent-fg);
+  }
+}
+
+.transfer__summary {
+  margin: 0;
+
+  // Focused by code only, and not a control: no ring.
+  &:focus {
+    outline: none;
+  }
+}
+
+.transfer__heading {
+  margin: 0;
+  font-size: var(--akg-font-size-body);
+  font-weight: 500;
+}
+
+.transfer__list {
+  margin: 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+.transfer__reason {
+  display: block;
+  font-size: var(--akg-font-size-control);
+  color: var(--akg-text-muted);
+}
+
+.transfer__error {
+  margin: 0;
+  color: var(--akg-danger-fg);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.transfer__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -3,8 +3,11 @@
     "cancel": "Annuler",
     "copiedToClipboard": "Contenu copié dans le presse-papiers",
     "create": "Créer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
     "next": "Suivant",
-    "refresh": "Actualiser"
+    "refresh": "Actualiser",
+    "save": "Enregistrer"
   },
   "home": {
     "teamType": "Type d'équipe",
@@ -199,6 +202,7 @@
   "title": {
     "home": "Accueil",
     "process": "Conversation",
+    "library": "Compétences et mémoires",
     "login": "Connexion"
   },
   "visualization": {
@@ -325,10 +329,124 @@
     "emptyDesc": "Créez une équipe d'agents pour démarrer une conversation.",
     "loading": "Chargement des équipes…",
     "allTeams": "Toutes les équipes",
+    "library": "Compétences et mémoires",
     "rowMenu": "Actions sur l'équipe",
     "openInList": "Ouvrir dans la liste des équipes",
     "account": "Compte",
     "anonymous": "Anonyme"
+  },
+  "library": {
+    "skills": "Compétences",
+    "memories": "Mémoires",
+    "memory": "Mémoire",
+    "search": "Rechercher dans cette liste",
+    "loading": "Chargement…",
+    "error": "La liste n'a pas pu être chargée",
+    "retry": "Réessayer",
+    "emptySkills": "Aucune compétence pour l'instant",
+    "emptyMemories": "Aucune mémoire pour l'instant",
+    "noMatch": "Aucun résultat pour votre recherche ou vos filtres",
+    "detailError": "Le contenu de cette compétence n'a pas pu être chargé.",
+    "personal": "Personnelle",
+    "shared": "Partagée",
+    "everywhere": "Toutes les équipes",
+    "scope": "Portée",
+    "you": "Vous",
+    "newSkill": "Nouvelle compétence",
+    "newMemory": "Nouvelle mémoire",
+    "editSkill": "Modifier la compétence",
+    "editMemory": "Modifier la mémoire",
+    "filter": {
+      "owner": "Qui",
+      "everyone": "Toutes",
+      "metadata": "Métadonnées",
+      "tag": "Étiquette",
+      "all": "Toutes",
+      "noScope": "Sans portée",
+      "noMetadata": "Sans métadonnées",
+      "noTag": "Sans étiquette",
+      "clear": "Effacer les filtres",
+      "groupBy": "Grouper par",
+      "noGroup": "Rien",
+      "find": "Trouver une valeur",
+      "noChoice": "Aucune valeur ne correspond"
+    },
+    "form": {
+      "name": "Nom",
+      "description": "Description",
+      "content": "Contenu",
+      "text": "Texte",
+      "tag": "Étiquette (facultatif)",
+      "size": "{{ size }} / {{ max }} caractères",
+      "tooLong": "Trop long : {{ size }} / {{ max }} caractères",
+      "share": "Partager avec tous les utilisateurs",
+      "shareBlocked": "Une compétence avec une condition de métadonnées ne peut pas être partagée.",
+      "conditions": "Où elle s'applique",
+      "conditionsHint": "Sans condition, elle s'applique partout. Les valeurs doivent correspondre exactement, majuscules comprises.",
+      "scopeId": "Portée (facultatif)",
+      "metadataOrder": "Classez les métadonnées de la plus générale à la plus précise. Les mêmes clés dans un autre ordre forment une autre condition.",
+      "metadataKey": "Clé de métadonnée",
+      "metadataValue": "Valeur",
+      "metadataIncomplete": "Indiquez une clé et une valeur.",
+      "metadataBlocked": "Une compétence partagée ne peut pas avoir de condition de métadonnées.",
+      "addMetadata": "Ajouter une métadonnée",
+      "removeMetadata": "Retirer cette métadonnée",
+      "conflict": "Cet élément a changé depuis que vous l'avez ouvert.",
+      "reload": "Recharger et perdre ma saisie",
+      "reloadFailed": "L'élément n'a pas pu être rechargé.",
+      "forbidden": "Vous n'avez pas le droit de faire cela.",
+      "gone": "Cet élément n'existe plus.",
+      "deletedByAgent": "Un agent a supprimé cette mémoire. Vous pouvez la restaurer depuis la section « Supprimées par un agent », sous les mémoires.",
+      "failed": "L'élément n'a pas pu être enregistré."
+    },
+    "delete": {
+      "title": "Supprimer définitivement ?",
+      "message": "C'est définitif. Toutes les versions sont supprimées.",
+      "sharedMessage": "C'est définitif. Toutes les versions sont supprimées, et tous les utilisateurs perdent cette compétence."
+    },
+    "restore": "Restaurer",
+    "restoreFailed": "L'élément n'a pas pu être restauré.",
+    "versions": {
+      "title": "Versions",
+      "number": "Version {{ number }}",
+      "error": "Les versions n'ont pas pu être chargées."
+    },
+    "deleted": {
+      "title": "Supprimées par un agent",
+      "forGood": "Supprimer définitivement"
+    },
+    "outdated": {
+      "warning": "La compétence partagée a changé depuis votre version.",
+      "compare": "Comparer",
+      "legend": "Les lignes retirées sont les vôtres, les lignes ajoutées sont partagées.",
+      "error": "La comparaison n'a pas pu être chargée.",
+      "return": "Revenir à la compétence partagée",
+      "returnMessage": "C'est définitif. Votre version de cette compétence et toutes ses versions sont supprimées.",
+      "gone": "Il n'y a plus de compétence partagée avec ce nom et ces conditions. Votre version est conservée.",
+      "unreadable": "La compétence partagée n'a pas pu être lue. Votre version est conservée."
+    },
+    "export": {
+      "action": "Exporter",
+      "incomplete": "Les compétences avec une condition de métadonnées ne sont pas dans le fichier.",
+      "failed": "Les compétences n'ont pas pu être exportées."
+    },
+    "import": {
+      "action": "Importer",
+      "title": "Importer des compétences",
+      "toYou": "Les compétences sont importées pour vous uniquement.",
+      "toAll": "Les compétences sont importées pour tous les utilisateurs.",
+      "skips": "Une compétence qui existe déjà avec le même nom et les mêmes conditions est ignorée, jamais remplacée.",
+      "hides": "Une compétence importée peut en cacher une autre du même nom aux agents.",
+      "file": "Fichier",
+      "empty": "Ce fichier est vide.",
+      "tooBig": "Le fichier est trop volumineux.",
+      "failed": "L'import a échoué. Certaines compétences ont peut-être été importées. Si vous importez à nouveau le fichier, elles seront ignorées.",
+      "summary": "Importées : {{ imported }}. Ignorées : {{ skipped }}.",
+      "none": "Le fichier ne contient aucune compétence.",
+      "imported": "Importées",
+      "skipped": "Ignorées",
+      "close": "Fermer"
+    }
   },
   "inspector": {
     "trace": {

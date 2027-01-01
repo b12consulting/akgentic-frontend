@@ -15,10 +15,11 @@ app.component.html
     └── <ng-content>
         └── <router-outlet>      ← the page changes here
             ├── '' ............. HomeComponent      (ui/home/)
+            ├── 'library' ...... LibraryComponent   (ui/library/)
             └── 'process/:id' .. ProcessComponent   (ui/process/)
 ```
 
-**The console is the shell; home and process are pages inside it.** They are not siblings of the
+**The console is the shell; home, library and process are pages inside it.** They are not siblings of the
 console — they are alternative contents of one outlet that the console wraps.
 
 The outlet is **projected into** the shell rather than placed beside it, so the routed view inherits
@@ -74,6 +75,7 @@ The **conversation pane** is the middle column — `class="conversation-pane"`, 
 | `console/` | the shell itself, the rail, the inspector frame, the team-creation dialog, and the console's own state (`pane-layout`, `view.service`, the toast handle) |
 | `process/` | the `process/:id` page — the conversation pane and the inspector, plus `process-header`. The rail beside them is the shell's, not this page's |
 | `home/` | the `''` page: the teams list, its filter and the greeting |
+| `library/` | the `library` page: the user's skills and memories. Its guard sends a visit home when the server has no `/library` API |
 | `login/` | the login page |
 
 ## The inspector is a frame, not content

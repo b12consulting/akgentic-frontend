@@ -36,6 +36,14 @@ describe('SearchBoxComponent', () => {
     expect(input().getAttribute('placeholder')).toBe('rail.search');
   });
 
+  it('takes both from the key its host gives', () => {
+    fixture.componentRef.setInput('labelKey', 'library.search');
+    fixture.detectChanges();
+
+    expect(input().getAttribute('aria-label')).toBe('library.search');
+    expect(input().getAttribute('placeholder')).toBe('library.search');
+  });
+
   it('emits every keystroke untrimmed — the trim belongs to the matcher', () => {
     const seen: string[] = [];
     component.valueChange.subscribe((v) => seen.push(v));

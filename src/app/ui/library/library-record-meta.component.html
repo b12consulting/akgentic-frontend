@@ -1,0 +1,33 @@
+<span class="meta__chip" [class.meta__chip--shared]="shared()" data-test="owner">
+  @if (shared()) {
+    {{ "library.shared" | translate }}
+  } @else {
+    {{ "library.personal" | translate }}
+  }
+</span>
+
+@if (everywhere()) {
+  <span class="meta__chip" data-test="condition">{{ "library.everywhere" | translate }}</span>
+}
+@if (record().scope.scope_id; as scopeId) {
+  <span class="meta__chip meta__chip--scope" data-test="condition">
+    <i class="pi pi-user" role="img" [attr.aria-label]="'library.scope' | translate"></i>
+    <span class="meta__value">{{ scopeId }}</span>
+  </span>
+}
+@for (condition of record().scope.metadata; track $index) {
+  <span class="meta__chip meta__chip--metadata" data-test="condition">
+    <i class="pi pi-tag" aria-hidden="true"></i>
+    <span>{{ condition.key }}</span>
+    <span class="meta__value">{{ condition.value }}</span>
+  </span>
+}
+
+<span data-test="author">
+  @if (byCurrentUser()) {
+    {{ "library.you" | translate }}
+  } @else {
+    {{ record().author.agent ?? record().author.user_id }}
+  }
+</span>
+<span data-test="updated">{{ record().updated_at | date: "short" }}</span>

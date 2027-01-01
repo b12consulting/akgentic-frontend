@@ -1,0 +1,86 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid var(--akg-control-border);
+  border-radius: var(--akg-control-radius);
+  background: var(--akg-control-bg);
+  font-size: var(--akg-font-size-control);
+  color: var(--akg-control-fg);
+}
+
+:host(:focus-within) {
+  box-shadow: var(--akg-focus-ring);
+}
+
+// "Group by" always has a value and no tint.
+:host(.chosen[data-filter="owner"]) {
+  border-color: var(--akg-accent-border);
+  background: var(--akg-accent-bg);
+  color: var(--akg-accent-fg);
+}
+
+:host(.chosen[data-filter="scope"]) {
+  border-color: var(--akg-scope-border);
+  background: var(--akg-scope-bg);
+  color: var(--akg-tool-accent);
+}
+
+:host(.chosen[data-filter="metadata"]) {
+  border-color: var(--akg-attention-border);
+  background: var(--akg-attention-bg);
+  color: var(--akg-attention-fg);
+}
+
+:host(.chosen[data-filter="tag"]) {
+  background: var(--akg-status-neutral-bg);
+  color: var(--akg-status-neutral-fg);
+}
+
+.label {
+  flex: 0 0 auto;
+  padding-left: 11px;
+  cursor: pointer;
+}
+
+.option {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: min(420px, 80vw);
+  font-family: var(--akg-font-ui);
+  font-size: var(--akg-font-size-control);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.option__count {
+  flex: 0 0 auto;
+  color: var(--akg-text-muted);
+}
+
+// The host draws the control, so the select inside it draws nothing.
+:host ::ng-deep {
+  .p-select {
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
+
+  .p-select-label {
+    max-width: 260px;
+    padding: 7px 0 7px 6px;
+    font-family: var(--akg-font-ui);
+    font-size: inherit;
+    font-weight: 600;
+    color: inherit;
+  }
+
+  .p-select-dropdown {
+    width: 30px;
+    color: inherit;
+  }
+}

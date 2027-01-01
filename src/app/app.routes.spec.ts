@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { routes } from './app.routes';
+import { AuthGuard } from './core/platform/auth/auth.guard';
+import { libraryGuard } from './ui/library/library.guard';
 
 /**
  * The route table, after the catalog deep link was removed.
@@ -20,16 +22,24 @@ import { routes } from './app.routes';
  * cannot see.
  */
 describe('app.routes', () => {
-  it('registers exactly the three pages the shell expects', () => {
+  it('registers exactly the four pages the shell expects', () => {
     const paths = routes.map((r) => r.path);
 
     expect(paths).toContain('');
     expect(paths).toContain('process/:id');
+    expect(paths).toContain('library');
     expect(paths).toContain('login');
 
     // The set, not just the members: an entry added without a decision shows up
     // here rather than being discovered in the browser.
-    expect(paths.sort()).toEqual(['', 'login', 'process/:id']);
+    expect(paths.sort()).toEqual(['', 'library', 'login', 'process/:id']);
+  });
+
+  it('asks for a session before the library, so an expired one goes to login', () => {
+    // The order is the rule: when both guards redirect, the first one wins.
+    const library = routes.find((r) => r.path === 'library');
+
+    expect(library?.canActivate).toEqual([AuthGuard, libraryGuard]);
   });
 
   it('no longer carries the catalog deep link', () => {

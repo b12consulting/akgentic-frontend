@@ -1,0 +1,246 @@
+<!-- `closable` off also removes Escape and the click outside. -->
+<p-dialog
+  [visible]="true"
+  [modal]="true"
+  [draggable]="false"
+  [closable]="false"
+  [header]="titleKey() | translate"
+  [style]="{ width: 'min(720px, 90vw)' }"
+>
+  <form class="record-form" [formGroup]="form" (ngSubmit)="save()">
+    <!-- What is typed during a request would be lost when it succeeds. -->
+    <fieldset class="record-form__fields" [disabled]="busy()">
+      @if (target().kind === "skills") {
+        <div class="record-form__field">
+          <label for="library-form-name">{{ "library.form.name" | translate }}</label>
+          <input
+            #firstField
+            pInputText
+            id="library-form-name"
+            type="text"
+            formControlName="name"
+            autocomplete="off"
+            aria-required="true"
+          />
+        </div>
+        <div class="record-form__field">
+          <label for="library-form-description">
+            {{ "library.form.description" | translate }}
+          </label>
+          <input
+            pInputText
+            id="library-form-description"
+            type="text"
+            formControlName="description"
+            autocomplete="off"
+            aria-required="true"
+          />
+        </div>
+        <div class="record-form__field">
+          <label for="library-form-content">{{ "library.form.content" | translate }}</label>
+          <textarea
+            pTextarea
+            id="library-form-content"
+            rows="12"
+            formControlName="content"
+            aria-required="true"
+            aria-describedby="library-form-size"
+            [attr.aria-invalid]="form.controls.content.hasError('tooLong')"
+          ></textarea>
+          <ng-container
+            [ngTemplateOutlet]="sizeLine"
+            [ngTemplateOutletContext]="{ size: contentSize, max: maxContent }"
+          />
+        </div>
+      } @else {
+        <div class="record-form__field">
+          <label for="library-form-text">{{ "library.form.text" | translate }}</label>
+          <textarea
+            #firstField
+            pTextarea
+            id="library-form-text"
+            rows="4"
+            formControlName="text"
+            aria-required="true"
+            aria-describedby="library-form-size"
+            [attr.aria-invalid]="form.controls.text.hasError('tooLong')"
+          ></textarea>
+          <ng-container
+            [ngTemplateOutlet]="sizeLine"
+            [ngTemplateOutletContext]="{ size: textSize, max: maxText }"
+          />
+        </div>
+        <div class="record-form__field">
+          <label for="library-form-tag">{{ "library.form.tag" | translate }}</label>
+          <input
+            pInputText
+            id="library-form-tag"
+            type="text"
+            formControlName="tag"
+            autocomplete="off"
+          />
+        </div>
+      }
+
+      <h3 class="record-form__heading">{{ "library.form.conditions" | translate }}</h3>
+      <p class="record-form__hint">{{ "library.form.conditionsHint" | translate }}</p>
+
+      <div class="record-form__field">
+        <label for="library-form-scope">{{ "library.form.scopeId" | translate }}</label>
+        <input
+          pInputText
+          id="library-form-scope"
+          type="text"
+          formControlName="scopeId"
+          list="library-form-scopes"
+          autocomplete="off"
+        />
+        <datalist id="library-form-scopes">
+          @for (scopeId of suggestions().scopeIds; track scopeId) {
+            <option [value]="scopeId"></option>
+          }
+        </datalist>
+      </div>
+
+      <datalist id="library-form-keys">
+        @for (key of suggestions().metadata.keys(); track key) {
+          <option [value]="key"></option>
+        }
+      </datalist>
+      @for (line of form.controls.metadata.controls; track line) {
+        <div class="record-form__line" [formGroup]="line">
+          <input
+            pInputText
+            type="text"
+            formControlName="key"
+            list="library-form-keys"
+            autocomplete="off"
+            [attr.aria-label]="'library.form.metadataKey' | translate"
+            [placeholder]="'library.form.metadataKey' | translate"
+          />
+          <input
+            pInputText
+            type="text"
+            formControlName="value"
+            [attr.list]="'library-form-values-' + $index"
+            autocomplete="off"
+            [attr.aria-label]="'library.form.metadataValue' | translate"
+            [placeholder]="'library.form.metadataValue' | translate"
+          />
+          <datalist [id]="'library-form-values-' + $index">
+            @for (value of valuesFor(line); track value) {
+              <option [value]="value"></option>
+            }
+          </datalist>
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="secondary"
+            icon="pi pi-times"
+            [text]="true"
+            [attr.aria-label]="'library.form.removeMetadata' | translate"
+            (click)="form.controls.metadata.removeAt($index); addButton.focus()"
+          ></button>
+        </div>
+        @if (line.hasError("incomplete")) {
+          <p class="record-form__error" data-test="line-error">
+            {{ "library.form.metadataIncomplete" | translate }}
+          </p>
+        }
+      }
+      @if (form.controls.metadata.length > 1) {
+        <p class="record-form__hint">{{ "library.form.metadataOrder" | translate }}</p>
+      }
+      <div class="record-form__add">
+        <button
+          #addButton
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [label]="'library.form.addMetadata' | translate"
+          [disabled]="shared()"
+          (click)="addMetadata()"
+          data-test="add-metadata"
+        ></button>
+        @if (shared()) {
+          <span class="record-form__hint">{{ "library.form.metadataBlocked" | translate }}</span>
+        }
+      </div>
+
+      @if (canShare()) {
+        <label class="record-form__share">
+          <input
+            #shareBox
+            type="checkbox"
+            [checked]="share()"
+            [disabled]="form.controls.metadata.length > 0"
+            (change)="share.set(shareBox.checked)"
+            data-test="share"
+          />
+          {{ "library.form.share" | translate }}
+        </label>
+        @if (form.controls.metadata.length > 0) {
+          <p class="record-form__hint">{{ "library.form.shareBlocked" | translate }}</p>
+        }
+      }
+    </fieldset>
+
+    @if (failure(); as failure) {
+      <!-- The server's text may quote what an agent wrote. -->
+      <p class="record-form__error" role="alert" data-test="failure">
+        @if ("text" in failure) {
+          {{ failure.text }}
+        } @else {
+          {{ failure.key | translate }}
+        }
+      </p>
+    }
+
+    <div class="record-form__actions">
+      @if (stale()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="danger"
+          class="record-form__reload"
+          [outlined]="true"
+          [label]="'library.form.reload' | translate"
+          [disabled]="busy()"
+          (click)="reload()"
+          data-test="reload"
+        ></button>
+      }
+      <button
+        pButton
+        type="button"
+        size="small"
+        severity="secondary"
+        [label]="'common.cancel' | translate"
+        [disabled]="busy()"
+        (click)="cancelled.emit()"
+        data-test="cancel"
+      ></button>
+      <button
+        pButton
+        type="submit"
+        size="small"
+        [label]="(target().record ? 'common.save' : 'common.create') | translate"
+        [disabled]="busy() || form.invalid"
+        data-test="save"
+      ></button>
+    </div>
+  </form>
+</p-dialog>
+
+<ng-template #sizeLine let-size="size" let-max="max">
+  <small id="library-form-size" [class.record-form__error]="size > max">
+    @if (size > max) {
+      {{ "library.form.tooLong" | translate: { size, max } }}
+    } @else {
+      {{ "library.form.size" | translate: { size, max } }}
+    }
+  </small>
+</ng-template>

@@ -186,7 +186,7 @@ src/app/
 └── ui/                  pages and shell. Nothing may import this.
 ```
 
-`src/app/ui/README.md` covers the other half of this: how the shell, the two pages and the inspector
+`src/app/ui/README.md` covers the other half of this: how the shell, the pages and the inspector
 fit together at runtime, and why the rail survives navigation while the inspector does not. This
 section is the import rules; that one is the arrangement.
 
