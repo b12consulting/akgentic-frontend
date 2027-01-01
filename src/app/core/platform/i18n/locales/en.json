@@ -349,7 +349,7 @@
     "detailError": "The content of this skill could not be loaded.",
     "personal": "Personal",
     "shared": "Shared",
-    "everywhere": "Applies everywhere",
+    "everywhere": "All teams",
     "scope": "Scope",
     "you": "You",
     "newSkill": "New skill",
@@ -358,7 +358,7 @@
     "editMemory": "Edit the memory",
     "filter": {
       "owner": "Who",
-      "everyone": "Everyone",
+      "everyone": "All",
       "metadata": "Metadata",
       "all": "All",
       "noScope": "No scope",

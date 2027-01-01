@@ -349,7 +349,7 @@
     "detailError": "Le contenu de cette compétence n'a pas pu être chargé.",
     "personal": "Personnelle",
     "shared": "Partagée",
-    "everywhere": "S'applique partout",
+    "everywhere": "Toutes les équipes",
     "scope": "Portée",
     "you": "Vous",
     "newSkill": "Nouvelle compétence",
@@ -358,7 +358,7 @@
     "editMemory": "Modifier la mémoire",
     "filter": {
       "owner": "Qui",
-      "everyone": "Tout le monde",
+      "everyone": "Toutes",
       "metadata": "Métadonnées",
       "all": "Toutes",
       "noScope": "Sans portée",
